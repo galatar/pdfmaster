@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildNormalizedIndex,
+  detectPiiInText,
+  isValidCard,
+  isValidDniOrNie,
+  isValidIban,
+} from './pii';
+import { parsePageRange } from './utils';
+
+describe('Validadores de datos personales', () => {
+  it('valida DNI con y sin formato usando su letra de control', () => {
+    expect(isValidDniOrNie('12345678Z')).toBe(true);
+    expect(isValidDniOrNie('12.345.678-Z')).toBe(true);
+    expect(isValidDniOrNie('12345678 Z')).toBe(true);
+    expect(isValidDniOrNie('00000000T')).toBe(true);
+    expect(isValidDniOrNie('12345678A')).toBe(false);
+    expect(isValidDniOrNie('12345679Z')).toBe(false);
+    expect(isValidDniOrNie('1234567Z')).toBe(false);
+  });
+
+  it('valida NIE (X, Y, Z) convirtiendo el prefijo', () => {
+    expect(isValidDniOrNie('X1234567L')).toBe(true);
+    expect(isValidDniOrNie('x-1234567-l')).toBe(true);
+    // Y1234567 -> 11234567 % 23 = 10 -> X
+    expect(isValidDniOrNie('Y1234567X')).toBe(true);
+    expect(isValidDniOrNie('X1234567A')).toBe(false);
+  });
+
+  it('valida IBAN mediante módulo 97 y longitud de país', () => {
+    expect(isValidIban('ES91 2100 0418 4502 0005 1332')).toBe(true);
+    expect(isValidIban('ES9121000418450200051332')).toBe(true);
+    expect(isValidIban('GB82 WEST 1234 5698 7654 32')).toBe(true);
+    expect(isValidIban('DE89 3704 0044 0532 0130 00')).toBe(true);
+    expect(isValidIban('ES92 2100 0418 4502 0005 1332')).toBe(false);
+    expect(isValidIban('ES91 2100 0418 4502 0005')).toBe(false);
+  });
+
+  it('valida tarjetas con Luhn descartando dígitos repetidos', () => {
+    expect(isValidCard('4111 1111 1111 1111')).toBe(true);
+    expect(isValidCard('4539 1488 0343 6467')).toBe(true);
+    expect(isValidCard('4111111111111112')).toBe(false);
+    expect(isValidCard('1111111111111111')).toBe(false);
+  });
+});
+
+describe('detectPiiInText', () => {
+  it('detecta emails, DNI, teléfonos, IBAN y tarjetas sin solaparlos', () => {
+    const text = [
+      'Titular: María García',
+      'DNI: 12345678Z',
+      'Contacto: maria.garcia@empresa.es o +34 612 345 678',
+      'Fijo: 912 34 56 78',
+      'Cuenta: ES91 2100 0418 4502 0005 1332',
+      'Pago con tarjeta 4111 1111 1111 1111',
+      'DNI incorrecto 12345678A no debe marcarse',
+      'Fecha 2026-12-05 no es teléfono',
+    ].join('\n');
+
+    const matches = detectPiiInText(text);
+    const byCat = (c: string) => matches.filter((m) => m.category === c).map((m) => m.text);
+
+    expect(byCat('dni')).toEqual(['12345678Z']);
+    expect(byCat('email')).toEqual(['maria.garcia@empresa.es']);
+    expect(byCat('phone')).toEqual(['+34 612 345 678', '912 34 56 78']);
+    expect(byCat('iban')).toEqual(['ES91 2100 0418 4502 0005 1332']);
+    expect(byCat('card')).toEqual(['4111 1111 1111 1111']);
+
+    // Verificar que cada span apunta exactamente al substring original
+    for (const m of matches) {
+      expect(text.slice(m.start, m.end)).toBe(m.text);
+    }
+  });
+
+  it('detecta IBAN y tarjetas pegadas sin espacios', () => {
+    const matches = detectPiiInText('IBAN:ES9121000418450200051332 y VISA 4539148803436467');
+    expect(matches.map((m) => m.category)).toEqual(['iban', 'card']);
+  });
+
+  it('busca términos personalizados ignorando mayúsculas y tildes con offsets exactos', () => {
+    const text = 'Don JOSÉ Álvarez y doña Maria-José Nuñez firmaron. Ana y Anabel y Banana.';
+    const matches = detectPiiInText(text, {
+      customTerms: ['jose alvarez', 'María José Núñez', 'Ana'],
+      wholeWordCustom: true,
+    });
+
+    const customTexts = matches.filter((m) => m.category === 'custom').map((m) => m.text);
+    expect(customTexts).toContain('JOSÉ Álvarez');
+    expect(customTexts).toContain('Maria-José Nuñez');
+    expect(customTexts).toContain('Ana');
+    expect(customTexts).not.toContain('Anabel');
+
+    for (const m of matches) {
+      expect(text.slice(m.start, m.end)).toBe(m.text);
+    }
+  });
+
+  it('en modo OCR tolera letra de DNI leída como dígito tras etiqueta y @ leída como O', () => {
+    const ocrText = [
+      'Solicitante: Maria Jose Alvarez',
+      'DNI: 123456787',
+      'Telefono: +34 612 345 678',
+      'Correo: maria.alvarezOcorreo.es',
+    ].join('\n');
+
+    // Sin modo OCR, el DNI erróneo y el email sin @ real no deben marcarse
+    const strictMatches = detectPiiInText(ocrText);
+    expect(strictMatches.some((m) => m.category === 'dni')).toBe(false);
+
+    const ocrMatches = detectPiiInText(ocrText, { relaxedValidation: true });
+    const dni = ocrMatches.find((m) => m.category === 'dni');
+    const email = ocrMatches.find((m) => m.category === 'email');
+    expect(dni?.text).toBe('123456787');
+    expect(email?.text).toBe('maria.alvarezOcorreo.es');
+    for (const m of ocrMatches) {
+      expect(ocrText.slice(m.start, m.end)).toBe(m.text);
+    }
+  });
+
+  it('permite coincidencias parciales cuando wholeWordCustom es false', () => {
+    const matches = detectPiiInText('Anabel y Banana', {
+      customTerms: ['ana'],
+      wholeWordCustom: false,
+    });
+    expect(matches).toHaveLength(2);
+  });
+
+  it('mapea ligaduras y caracteres especiales sin perder posiciones', () => {
+    const { normalized, startMap, endMap } = buildNormalizedIndex('Æsop ñandú');
+    expect(normalized).toBe('aesop nandu');
+    expect(startMap[0]).toBe(0);
+    expect(endMap[1]).toBe(1);
+  });
+});
+
+describe('parsePageRange', () => {
+  it('interpreta vacío, todas y * como todas las páginas', () => {
+    expect(parsePageRange('', 4)).toEqual([0, 1, 2, 3]);
+    expect(parsePageRange('todas', 3)).toEqual([0, 1, 2]);
+    expect(parsePageRange('*', 2)).toEqual([0, 1]);
+  });
+
+  it('interpreta rangos, rangos invertidos y duplicados', () => {
+    expect(parsePageRange('1-3, 5, 3, 8-6', 8)).toEqual([0, 1, 2, 4, 5, 6, 7]);
+    expect(parsePageRange(' 2 , 4 - 5 ', 5)).toEqual([1, 3, 4]);
+  });
+
+  it('lanza errores descriptivos para entradas inválidas', () => {
+    expect(() => parsePageRange('0', 5)).toThrow();
+    expect(() => parsePageRange('6', 5)).toThrow(/no existe/);
+    expect(() => parsePageRange('2-9', 5)).toThrow(/fuera de 1/);
+    expect(() => parsePageRange('abc', 5)).toThrow(/no válido/);
+  });
+});
