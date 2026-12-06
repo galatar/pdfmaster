@@ -72,9 +72,11 @@ function AppShell() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
-              <ShieldCheck className="h-5.5 w-5.5" />
-            </div>
+            <img
+              src={`${import.meta.env.BASE_URL}logo.svg`}
+              alt=""
+              className="h-10 w-10 shrink-0 drop-shadow-sm"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-lg leading-none font-bold tracking-tight text-slate-900">
