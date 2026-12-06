@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Qué es PDFMaster
 
-Herramienta web de Galatar para **anonimizar y censurar PDFs, unirlos y organizar sus páginas**, todo dentro del navegador. Repo git propio (`github.com/galatarcom/pdfmaster`, rama `main`), dentro de la carpeta `galatar/`; el contexto general del proyecto está en `../CLAUDE.md`.
+Herramienta web de Galatar para **anonimizar y censurar PDFs, unirlos y organizar sus páginas**, todo dentro del navegador. Repo git propio (`github.com/galatar/pdfmaster`, rama `main`), dentro de la carpeta `galatar/`; el contexto general del proyecto está en `../CLAUDE.md`.
 
 ## Regla que no se rompe: todo es local
 
