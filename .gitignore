@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+coverage/
+.vite/
+*.log
+*.tsbuildinfo
+/tmp/
+tmp/
+
+# Recursos locales del OCR generados por scripts/setup-ocr.mjs
+public/ocr/
