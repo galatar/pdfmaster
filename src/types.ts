@@ -53,7 +53,7 @@ export interface RedactionBox extends NormalizedRect {
   matchedText?: string;
 }
 
-export type PiiCategory = 'dni' | 'email' | 'phone' | 'iban' | 'card' | 'custom';
+export type PiiCategory = 'dni' | 'email' | 'phone' | 'iban' | 'card' | 'name' | 'address' | 'custom';
 
 export interface PiiMatch {
   id: string;

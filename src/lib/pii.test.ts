@@ -133,6 +133,65 @@ describe('detectPiiInText', () => {
   });
 });
 
+describe('Heurísticas de nombres de persona y direcciones postales', () => {
+  const texts = (text: string, options = {}) =>
+    detectPiiInText(text, options).map((m) => [m.category, m.text]);
+
+  it('detecta nombres tras etiquetas de contexto y con tratamientos', () => {
+    expect(texts('Titular: María García López')).toEqual([['name', 'María García López']]);
+    expect(texts('Firmado por: Juan Pérez Ruiz')).toEqual([['name', 'Juan Pérez Ruiz']]);
+    expect(texts('Don JOSÉ Álvarez y doña Maria-José Nuñez firmaron.')).toEqual([
+      ['name', 'JOSÉ Álvarez'],
+      ['name', 'Maria-José Nuñez'],
+    ]);
+  });
+
+  it('detecta nombres completos aunque el documento esté en mayúsculas', () => {
+    expect(texts('JUAN GARCIA PEREZ')).toEqual([['name', 'JUAN GARCIA PEREZ']]);
+  });
+
+  it('no marca entidades, nombres de ciudades ni palabras sueltas en minúscula', () => {
+    const entity =
+      'El informe del Ministerio de Hacienda y la Universidad de Salamanca se remite a la Sociedad Española de Cardiología.';
+    expect(texts(entity)).toEqual([]);
+    expect(texts('la calle está sucia')).toEqual([]);
+    expect(texts('Texto en minúsculas de un párrafo normal')).toEqual([]);
+  });
+
+  it('detecta direcciones con tipo de vía, piso y código postal', () => {
+    expect(texts('Calle Mayor 12, 3ºB, 28013 Madrid')).toEqual([
+      ['address', 'Calle Mayor 12, 3ºB, 28013 Madrid'],
+    ]);
+    expect(texts('Domicilio: Avda. de la Constitución 45, 41001 Sevilla')).toEqual([
+      ['address', 'Avda. de la Constitución 45, 41001 Sevilla'],
+    ]);
+    expect(texts('C/ Mayor 12')).toEqual([['address', 'C/ Mayor 12']]);
+    expect(texts('CALLE MAYOR 12')).toEqual([['address', 'CALLE MAYOR 12']]);
+  });
+
+  it('detecta C.P. con localidad y la línea «lugar y fecha» de documentos oficiales', () => {
+    expect(texts('C.P. 41007 Sevilla')).toEqual([['address', 'C.P. 41007 Sevilla']]);
+    expect(texts('En Sevilla, a 5 de mayo de 2026')).toEqual([
+      ['address', 'En Sevilla, a 5 de mayo de 2026'],
+    ]);
+    // Un código postal suelto sin etiqueta ni vía no basta por sí solo
+    expect(texts('Pedido número 41007')).toEqual([]);
+  });
+
+  it('respeta las categorías activas y no pisa las coincidencias de DNI o email', () => {
+    const text = 'Titular: María García. DNI: 12345678Z. Calle Mayor 12, 28013 Madrid';
+    expect(texts(text, { categories: ['dni'] })).toEqual([['dni', '12345678Z']]);
+    expect(texts(text, { categories: ['name', 'address'] })).toEqual([
+      ['name', 'María García'],
+      ['address', 'Calle Mayor 12, 28013 Madrid'],
+    ]);
+    // Los offsets siguen apuntando al texto original
+    for (const m of detectPiiInText(text)) {
+      expect(text.slice(m.start, m.end)).toBe(m.text);
+    }
+  });
+});
+
 describe('parsePageRange', () => {
   it('interpreta vacío, todas y * como todas las páginas', () => {
     expect(parsePageRange('', 4)).toEqual([0, 1, 2, 3]);
