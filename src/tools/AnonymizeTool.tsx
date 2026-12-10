@@ -15,7 +15,6 @@ import {
   EyeOff,
   FileLock2,
   Lock,
-  MapPin,
   Maximize2,
   MousePointer2,
   Plus,
@@ -24,7 +23,6 @@ import {
   SquareDashed,
   Trash2,
   Undo2,
-  UserRound,
   X,
   ZoomIn,
   ZoomOut,
@@ -148,9 +146,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
   const [scanDone, setScanDone] = useState(false);
   const [scanProgress, setScanProgress] = useState({ page: 0, total: 0, label: '', pct: 0 });
   const [flashMatchId, setFlashMatchId] = useState<string | null>(null);
-  const [detectionNotice, setDetectionNotice] = useState<
-    { kind: 'found' | 'weak' | 'empty'; message: string } | null
-  >(null);
+  const [detectionNotice, setDetectionNotice] = useState<string | null>(null);
   const [onlyCurrentPageMatches, setOnlyCurrentPageMatches] = useState(false);
 
   // Cajas de censura con historial
@@ -338,18 +334,16 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
   };
 
   /**
-   * Busca datos personales en todo el documento. Los botones «Detectar nombres» y
-   * «Detectar direcciones» llaman aquí con sus propias categorías y, al terminar,
-   * añaden las coincidencias nuevas a la revisión manteniendo las que ya había.
+   * Busca en todo el documento los tipos de dato marcados en las etiquetas de la sección 2
+   * (nombres, direcciones, DNI, emails…) y los términos propios, y deja las coincidencias
+   * en la lista para revisarlas antes de censurar.
    */
-  const runDetection = async (mode: 'all' | 'name' | 'address') => {
+  const runDetection = async () => {
     if (!pdf || scanning) return;
-    const explicitCats: PiiCategory[] =
-      mode === 'name' ? ['name'] : mode === 'address' ? ['address'] : [];
     const activeCats = AUTO_CATEGORIES.filter((c) => categories[c.id]).map((c) => c.id);
     const includeCustom = customTerms.length > 0;
-    const modeLabel = mode === 'name' ? 'nombres de personas' : mode === 'address' ? 'direcciones postales' : 'datos personales';
-    if (mode === 'all' && activeCats.length === 0 && !includeCustom) {
+    const modeLabel = 'datos personales';
+    if (activeCats.length === 0 && !includeCustom) {
       setActionError('Activa al menos un tipo de dato o añade un nombre/término personalizado para buscar.');
       return;
     }
@@ -357,13 +351,12 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
     setActionError(null);
     setScanning(true);
     setScanDone(false);
-    const previousMatches = mode === 'all' ? [] : matches;
-    setMatches(previousMatches);
+    setMatches([]);
     const allFound: PiiMatch[] = [];
-    const detectCategories: PiiCategory[] =
-      mode === 'all'
-        ? [...activeCats, ...(includeCustom ? (['custom'] as const) : [])]
-        : explicitCats;
+    const detectCategories: PiiCategory[] = [
+      ...activeCats,
+      ...(includeCustom ? (['custom'] as const) : []),
+    ];
     const total = pdf.pageCount;
     const stats: HeuristicStats = { dictNameHits: 0, shapeNameHits: 0, addressHits: 0, shapeSequences: 0 };
 
@@ -469,32 +462,24 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
         }
       }
 
-      const nextMatches = mode === 'all' ? allFound : [...previousMatches, ...allFound];
-      setMatches(nextMatches);
+      setMatches(allFound);
       setScanDone(true);
 
-      if (mode !== 'all') {
-        const hits = allFound.length;
-        const catLabel = mode === 'name' ? 'nombres de personas' : 'direcciones postales';
-        // Confianza baja: nombres que solo encajan por forma o direcciones sin tipo de vía reconocido.
-        const weak =
-          hits > 0 &&
-          (mode === 'name' ? stats.dictNameHits === 0 : stats.addressHits < hits);
-        setDetectionNotice({
-          kind: hits === 0 ? 'empty' : weak ? 'weak' : 'found',
-          message:
-            hits === 0
-              ? `No se han detectado ${catLabel}. Prueba a revisar el documento a mano o activa el OCR si es un escaneado.`
-              : weak
-                ? `Se han propuesto ${hits} ${catLabel}, pero ninguna encaja con el diccionario de vías o nombres: revísalas antes de censurar.`
-                : `Se han propuesto ${hits} ${catLabel}. Revísalos en la lista y censura solo lo que quieras quitar.`,
-        });
-      } else {
-        setDetectionNotice(null);
-      }
+      // Aviso de confianza baja: nombres que solo encajan por forma o direcciones que no
+      // proceden de un tipo de vía reconocido.
+      const nameHits = allFound.filter((m) => m.category === 'name').length;
+      const addressHits = allFound.filter((m) => m.category === 'address').length;
+      const weak =
+        (nameHits > 0 && stats.dictNameHits === 0) ||
+        (addressHits > 0 && stats.addressHits < addressHits);
+      setDetectionNotice(
+        allFound.length > 0 && weak
+          ? `Se han propuesto ${allFound.length} coincidencias que no encajan del todo con el diccionario de nombres y vías: revísalas antes de censurar.`
+          : null,
+      );
 
-      if (mode === 'all' || allFound.length > 0) {
-        setCurrentPage(allFound[0]?.pageIndex ?? 0);
+      if (allFound.length > 0) {
+        setCurrentPage(allFound[0].pageIndex);
       }
     } catch (err) {
       setActionError(
@@ -507,13 +492,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
     }
   };
 
-  const handleScan = () => void runDetection('all');
-
-  const detectCategory = (mode: 'name' | 'address') => {
-    // Un botón desactivado no debería bloquear al otro: activamos la categoría al usarlo.
-    setCategories((prev) => ({ ...prev, [mode]: true }));
-    void runDetection(mode);
-  };
+  const handleScan = () => void runDetection();
 
   const locateMatch = (m: PiiMatch) => {
     setCurrentPage(m.pageIndex);
@@ -795,53 +774,6 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
               subtitle="Selecciona qué localizar en todo el documento"
             />
 
-            {/* Botones de detección en un clic: nombres de personas y direcciones postales */}
-            <div className="grid grid-cols-2 gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                className="justify-center border-sky-200 bg-sky-50/60 text-sky-800 hover:border-sky-300 hover:bg-sky-50"
-                loading={scanning}
-                disabled={scanning}
-                onClick={() => detectCategory('name')}
-                title="Buscar nombres de personas en todo el documento"
-              >
-                <UserRound className="h-3.5 w-3.5" />
-                Detectar nombres
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="justify-center border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50"
-                loading={scanning}
-                disabled={scanning}
-                onClick={() => detectCategory('address')}
-                title="Buscar direcciones postales (calle, número, C.P. y localidad)"
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                Detectar direcciones
-              </Button>
-            </div>
-            <p className="text-[11px] leading-snug text-slate-500">
-              Detectan en todo el documento y añaden las coincidencias a la lista para que las revises
-              antes de censurar. Son heurísticas locales: pueden aparecer falsos positivos.
-            </p>
-
-            {detectionNotice && (
-              <Alert
-                tone={
-                  detectionNotice.kind === 'found'
-                    ? 'success'
-                    : detectionNotice.kind === 'weak'
-                      ? 'warning'
-                      : 'info'
-                }
-                onClose={() => setDetectionNotice(null)}
-              >
-                {detectionNotice.message}
-              </Alert>
-            )}
-
             <div className="flex flex-wrap gap-1.5">
               {AUTO_CATEGORIES.map((c) => (
                 <button
@@ -861,6 +793,16 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
                 </button>
               ))}
             </div>
+            <p className="text-[11px] leading-snug text-slate-500">
+              Nombres y direcciones se localizan con diccionarios y reglas locales: revisa siempre las
+              propuestas antes de censurar.
+            </p>
+
+            {detectionNotice && (
+              <Alert tone="warning" onClose={() => setDetectionNotice(null)}>
+                {detectionNotice}
+              </Alert>
+            )}
 
             <div>
               <label htmlFor="custom-terms" className="mb-1 block text-xs font-semibold text-slate-700">

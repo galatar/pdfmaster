@@ -24,11 +24,11 @@ Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs 
 
 - **Detección automática de datos personales:**
 
-  - Dos botones de un clic: **«Detectar nombres»** y **«Detectar direcciones»**. Buscan en todo el documento y añaden las coincidencias a la lista de revisión (no censuran nada por sí solos) para que marques solo lo que quieras ocultar.
+  - **Etiquetas de categoría** (`Nombres`, `Direcciones`, `DNI / NIE`, `Emails`, `Teléfonos`, `IBAN`, `Tarjetas`) para marcar qué buscar; el botón **«Analizar tipos marcados»** recorre todo el documento y añade las coincidencias a la lista de revisión (no censura nada por sí solo) para que marques solo lo que quieras ocultar.
 
-  - **Nombres de personas** con heurísticas locales: diccionario de nombres y apellidos frecuentes en español, forma del dato (2–4 palabras capitalizadas, también en documentos escritos en MAYÚSCULAS) y etiquetas de contexto (`Titular:`, `Firmado por:`, `Nombre y apellidos`, `Don`/`Doña`, `Sr.`/`Sra.`…). Descarta entidades y lugares (`Ministerio de Hacienda`, `Universidad de Salamanca`).
+  - **Nombres de personas** con heurísticas locales: diccionario de nombres y apellidos frecuentes en español, forma del dato (2–4 palabras capitalizadas, también en documentos escritos en MAYÚSCULAS) y etiquetas de contexto (`Titular:`, `Firmado por:`, `Nombre y apellidos`, `Don`/`Doña`, `Sr.`/`Sra.`…), siempre dentro de la misma línea. Descarta encabezados y palabras de estructura documental (`DATOS PERSONALES`, `Secretaría General`, `Gestión Tributaria`, ordinales como `Quinta`), entidades y lugares (`Ministerio de Hacienda`, `Universidad de Salamanca`, `Centro de Salud …`, empresas con sufijo `S.L.`/`S.A.`) y nombres de edificios o urbanizaciones sin número. Un nombre que no está en el diccionario solo se propone si va tras una etiqueta (`Contacto: …`) o si se repite en la página.
 
-  - **Direcciones postales**: tipo de vía (`Calle`, `Avda.`, `C/`, `Plaza`, `Camino`, `Polígono`…), piso/puerta, **código postal** con localidad, y la línea «lugar y fecha» de los documentos oficiales (*«En Sevilla, a 5 de mayo de 2026»*).
+  - **Direcciones postales**: tipo de vía (`Calle`, `Avda.`, `C/`, `Plaza`, `Camino`, `Polígono`…), piso/puerta, **código postal** con localidad, y la línea «lugar y fecha» de los documentos oficiales (*«En Sevilla, a 5 de mayo de 2026»*). Cada coincidencia se limita a una sola línea y las palabras sueltas de edificio/urbanización exigen número o C.P., para no arrastrar párrafos completos.
 
   - **DNI / NIE** españoles validando la letra de control (`TRWAGMYFPDXBNJZSQVHLCKE`), con o sin puntos/guiones.
 
