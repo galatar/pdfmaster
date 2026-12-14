@@ -10,17 +10,20 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "node scripts/setup-ocr.mjs",
-    "setup:ocr": "node scripts/setup-ocr.mjs"
+    "postinstall": "node scripts/setup-ocr.mjs && node scripts/setup-ner.mjs",
+    "setup:ocr": "node scripts/setup-ocr.mjs",
+    "setup:ner": "node scripts/setup-ner.mjs",
+    "download:ner": "node scripts/download-ner.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "@tesseract.js-data/spa": "1.0.0",
     "lucide-react": "^0.556.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.4.394",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tesseract.js": "7.0.0",
-    "@tesseract.js-data/spa": "1.0.0"
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

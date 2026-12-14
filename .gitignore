@@ -12,3 +12,6 @@ tmp/
 
 # Recursos locales del OCR generados por scripts/setup-ocr.mjs
 public/ocr/
+
+# Motor y pesos NER locales (ver README)
+public/ner/
