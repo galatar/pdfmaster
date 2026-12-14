@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { createCanvas } from '@napi-rs/canvas';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { ocrBlocksToTextIndex } from './ocr';
-import { detectOnPage, mergeNormalizedRects } from './textGeometry';
+import { openPdfjs } from './pdfjs';
+import {
+  buildPageTextIndex,
+  detectOnPage,
+  measuringFontStack,
+  mergeNormalizedRects,
+  rectsForRange,
+  type TextMeasurer,
+} from './textGeometry';
 
 describe('Cobertura geométrica de cajas OCR', () => {
   it('cubre el 100% del alto y ancho de los glifos reconocidos con margen anti-bordes', () => {
@@ -68,4 +78,54 @@ describe('Cobertura geométrica de cajas OCR', () => {
     expect(merged[0].nx).toBeCloseTo(0.1, 3);
     expect(merged[0].nx + merged[0].nw).toBeCloseTo(0.41, 3);
   });
+});
+
+describe('Cobertura de cajas sobre texto con fuentes proporcionales', () => {
+  // Mide con un canvas real, como hace el navegador. En Node no hay canvas global.
+  const ctx = createCanvas(1, 1).getContext('2d');
+  const measure: TextMeasurer = (text, fontFamily) => {
+    ctx.font = `100px ${measuringFontStack(fontFamily)}`;
+    return ctx.measureText(text).width;
+  };
+
+  const casos: Array<[StandardFonts, string, string]> = [
+    [StandardFonts.Helvetica, 'Paciente: Maria Jose Alvarez', 'Maria Jose Alvarez'],
+    [StandardFonts.Helvetica, 'Titular: WWWWWW iiiiii Mmmmm', 'Mmmmm'],
+    [StandardFonts.Helvetica, 'Lllllllllliiiiiiiiii: Wenceslao Munoz', 'Wenceslao Munoz'],
+    [StandardFonts.Helvetica, 'DNI del interesado: 12345678Z', '12345678Z'],
+    [StandardFonts.HelveticaBold, 'Firmado por: Wenceslao Martinez', 'Wenceslao Martinez'],
+    [StandardFonts.TimesRoman, 'Notificaciones a: Wilhelmina Lillo', 'Wilhelmina Lillo'],
+    [StandardFonts.Courier, 'Titular: Mmmmm iiiii Juan', 'Juan'],
+  ];
+
+  for (const [fontName, line, target] of casos) {
+    it(`cubre «${target}» en «${line}» (${fontName})`, async () => {
+      const size = 12;
+      const x = 50;
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(fontName);
+      doc.addPage([595, 842]).drawText(line, { x, y: 700, size, font });
+      const pdf = await openPdfjs(await doc.save());
+      const page = await pdf.getPage(1);
+      const vp = page.getViewport({ scale: 1 });
+      const index = buildPageTextIndex(await page.getTextContent(), vp, measure);
+
+      const start = index.text.indexOf(target);
+      const [box, ...rest] = rectsForRange(index, start, start + target.length);
+      expect(rest).toHaveLength(0);
+
+      // Extensión real del dato según las métricas de la propia fuente del PDF
+      const realStart = x + font.widthOfTextAtSize(line.slice(0, line.indexOf(target)), size);
+      const realEnd = realStart + font.widthOfTextAtSize(target, size);
+      const boxStart = box.nx * vp.width;
+      const boxEnd = (box.nx + box.nw) * vp.width;
+
+      expect(boxStart).toBeLessThanOrEqual(realStart);
+      expect(boxEnd).toBeGreaterThanOrEqual(realEnd);
+      // Sin tapar de más: como mucho medio cuerpo de letra a cada lado
+      expect(realStart - boxStart).toBeLessThan(size * 0.5);
+      expect(boxEnd - realEnd).toBeLessThan(size * 0.5);
+      await pdf.destroy();
+    });
+  }
 });

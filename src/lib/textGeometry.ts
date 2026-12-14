@@ -16,13 +16,60 @@ interface SpanGeometry {
   width: number;
   fontHeight: number;
   hasEOL: boolean;
+  /** Familia genérica que PDF.js atribuye a la fuente («sans-serif», «serif», «monospace»). */
+  fontFamily?: string;
 }
+
+/** Ancho de un texto en una familia de fuente, a cualquier tamaño fijo (solo importan las proporciones). */
+export type TextMeasurer = (text: string, fontFamily: string) => number;
 
 export interface PageTextIndex {
   text: string;
   spans: SpanGeometry[];
   viewportWidth: number;
   viewportHeight: number;
+  /** Si existe, sitúa cada carácter según su ancho real y no como si todos midieran igual. */
+  measure?: TextMeasurer | null;
+}
+
+/**
+ * PDF.js solo da la familia genérica de cada fuente. Cada navegador resuelve «sans-serif» a
+ * su manera (DejaVu Sans en muchos Linux, más ancha), así que se pide primero una fuente con
+ * las mismas métricas que las estándar del PDF (Helvetica, Times, Courier).
+ */
+const METRIC_COMPATIBLE: Record<string, string> = {
+  'sans-serif': `Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif`,
+  serif: `'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif`,
+  monospace: `'Courier New', Courier, 'Liberation Mono', 'Nimbus Mono PS', monospace`,
+};
+
+/** Pila de fuentes con la que medir un fragmento de la familia que da PDF.js. */
+export function measuringFontStack(fontFamily: string): string {
+  return METRIC_COMPATIBLE[fontFamily] ?? `${fontFamily}, sans-serif`;
+}
+
+let canvasContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
+
+/** Medidor del navegador (canvas). En Node devuelve null y se usa el reparto uniforme. */
+function browserMeasurer(): TextMeasurer | null {
+  if (canvasContext === undefined) {
+    try {
+      canvasContext =
+        typeof OffscreenCanvas !== 'undefined'
+          ? new OffscreenCanvas(1, 1).getContext('2d')
+          : typeof document !== 'undefined'
+            ? document.createElement('canvas').getContext('2d')
+            : null;
+    } catch {
+      canvasContext = null;
+    }
+  }
+  const ctx = canvasContext;
+  if (!ctx) return null;
+  return (text, fontFamily) => {
+    ctx.font = `100px ${measuringFontStack(fontFamily)}`;
+    return ctx.measureText(text).width;
+  };
 }
 
 function isTextItem(item: unknown): item is TextItem {
@@ -33,7 +80,11 @@ function isTextItem(item: unknown): item is TextItem {
  * Construye el texto continuo de una página conservando la geometría de cada fragmento
  * para poder localizar con precisión cualquier coincidencia posterior.
  */
-export function buildPageTextIndex(content: TextContent, viewport: PageViewport): PageTextIndex {
+export function buildPageTextIndex(
+  content: TextContent,
+  viewport: PageViewport,
+  measure: TextMeasurer | null = browserMeasurer(),
+): PageTextIndex {
   let text = '';
   const spans: SpanGeometry[] = [];
   let prev: SpanGeometry | null = null;
@@ -88,12 +139,30 @@ export function buildPageTextIndex(content: TextContent, viewport: PageViewport)
       width,
       fontHeight,
       hasEOL: !!raw.hasEOL,
+      fontFamily: content.styles?.[raw.fontName]?.fontFamily,
     };
     spans.push(span);
     prev = span;
   }
 
-  return { text, spans, viewportWidth: viewport.width, viewportHeight: viewport.height };
+  return { text, spans, viewportWidth: viewport.width, viewportHeight: viewport.height, measure };
+}
+
+/**
+ * Fracción del ancho del fragmento que ocupan sus primeros `count` caracteres. Con medidor,
+ * según el ancho real de cada letra («W» frente a «i»); sin él, a partes iguales.
+ */
+function advanceFraction(
+  span: SpanGeometry,
+  count: number,
+  measure: TextMeasurer | null | undefined,
+): number {
+  const len = span.str.length || 1;
+  if (measure && span.fontFamily && count > 0 && count < span.str.length) {
+    const total = measure(span.str, span.fontFamily);
+    if (total > 0) return measure(span.str.slice(0, count), span.fontFamily) / total;
+  }
+  return count / len;
 }
 
 interface PxRect {
@@ -103,7 +172,12 @@ interface PxRect {
   maxY: number;
 }
 
-function subRectForSpan(span: SpanGeometry, matchStart: number, matchEnd: number): PxRect | null {
+function subRectForSpan(
+  span: SpanGeometry,
+  matchStart: number,
+  matchEnd: number,
+  measure?: TextMeasurer | null,
+): PxRect | null {
   const localStart = Math.max(0, matchStart - span.start);
   const localEnd = Math.min(span.str.length, matchEnd - span.start);
   if (localEnd <= localStart) return null;
@@ -115,12 +189,17 @@ function subRectForSpan(span: SpanGeometry, matchStart: number, matchEnd: number
   while (e > s && /\s/.test(span.str[e - 1])) e--;
   if (e <= s) return null;
 
-  const len = span.str.length || 1;
   const fh = span.fontHeight;
   const padAlong = Math.min(fh * 0.14, span.width * 0.25);
 
-  let t0 = (s / len) * span.width - padAlong;
-  let t1 = (e / len) * span.width + padAlong;
+  const a0 = advanceFraction(span, s, measure) * span.width;
+  const a1 = advanceFraction(span, e, measure) * span.width;
+  // La fuente real del PDF casi nunca es la misma con la que medimos: el error crece hacia
+  // el centro del fragmento (en los extremos la posición es exacta). Un 3 % de esa distancia
+  // cubre fuentes parecidas sin tapar de más.
+  const uncertainty = (t: number) => Math.min(t, span.width - t) * 0.03;
+  let t0 = a0 - padAlong - uncertainty(a0);
+  let t1 = a1 + padAlong + uncertainty(a1);
   // No salirnos exageradamente del fragmento salvo un pequeño margen anti-bordes
   t0 = Math.max(-fh * 0.12, t0);
   t1 = Math.min(span.width + fh * 0.12, t1);
@@ -201,7 +280,7 @@ export function rectsForRange(index: PageTextIndex, start: number, end: number):
   for (const span of index.spans) {
     if (span.end <= start) continue;
     if (span.start >= end) break;
-    const rect = subRectForSpan(span, start, end);
+    const rect = subRectForSpan(span, start, end, index.measure);
     if (rect) pxRects.push(rect);
   }
 
