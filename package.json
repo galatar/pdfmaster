@@ -19,6 +19,7 @@
     "@huggingface/transformers": "3.8.1",
     "@tesseract.js-data/spa": "1.0.0",
     "lucide-react": "^0.556.0",
+    "onnxruntime-common": "1.22.0-dev.20250409-89f8206ba4",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.4.394",
     "react": "^19.2.0",
@@ -31,6 +32,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "onnxruntime-node": "file:./stubs/onnxruntime-node",
+    "sharp": "file:./stubs/sharp",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2",
     "vite": "^7.2.0",
@@ -38,5 +41,9 @@
   },
   "engines": {
     "node": ">=20.19.0"
+  },
+  "overrides": {
+    "onnxruntime-node": "$onnxruntime-node",
+    "sharp": "$sharp"
   }
 }

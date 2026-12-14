@@ -34,6 +34,7 @@ Un solo test: `npx vitest run src/lib/pii.test.ts` (o `-t "nombre del test"`).
 - PDF.js (`pdfjs-dist`, versión fijada) para leer, renderizar y extraer texto; `pdf-lib` para construir los PDF de salida; `tesseract.js` (versión fijada) para el OCR.
 - **Idioma:** interfaz, mensajes de error y comentarios en español; identificadores en inglés (`anonymizePdf`, `MergeTool`). Esto se aparta de la regla general de Galatar: en este repo se mantiene el inglés en el código para no mezclar.
 - `base: './'` en Vite: las rutas de recursos son relativas para que `dist/` funcione servido desde cualquier carpeta.
+- `onnxruntime-node` y `sharp` (dependencias de transformers.js que solo sirven en Node) se sustituyen por los paquetes vacíos de `stubs/` mediante `overrides`. `onnxruntime-common` va fijado a la versión que usa `onnxruntime-web`: al actualizar transformers.js, revisa las dos cosas.
 
 ## Arquitectura
 

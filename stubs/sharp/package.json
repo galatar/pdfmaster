@@ -1,0 +1,7 @@
+{
+  "name": "sharp",
+  "version": "0.0.0-pdfmaster-stub",
+  "description": "Sustituto vacío: PDFMaster solo usa transformers.js en el navegador y no necesita este módulo nativo de Node.",
+  "main": "index.js",
+  "private": true
+}

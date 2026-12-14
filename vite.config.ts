@@ -1,10 +1,28 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+/**
+ * onnxruntime-web referencia su WASM con `new URL(..., import.meta.url)` y Vite lo copia a
+ * `assets/` (21 MB). No se usa nunca: el worker del NER fija `wasmPaths` a `ner/wasm/`
+ * antes de iniciar el motor. Si algún día faltara esa ruta, la carga fallaría (404) en vez
+ * de ir a un CDN, que es lo que queremos.
+ */
+function omitUnusedOrtWasm(): Plugin {
+  return {
+    name: 'pdfmaster:omit-unused-ort-wasm',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const file of Object.keys(bundle)) {
+        if (/ort-wasm-simd-threaded\.jsep-[\w-]+\.wasm$/.test(file)) delete bundle[file];
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), omitUnusedOrtWasm()],
   resolve: {
     alias: process.env.VITEST
       ? [
@@ -28,7 +46,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 4173,
   },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [omitUnusedOrtWasm()] },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
