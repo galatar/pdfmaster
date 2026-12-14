@@ -261,6 +261,16 @@ describe('Heurísticas de nombres de persona y direcciones postales', () => {
     }
   });
 
+  it('reconoce apellidos con «ñ» o «ü» del diccionario y no toma palabras comunes por nombres', () => {
+    expect(texts('Lo firmaron Ordóñez Zúñiga y Yagüe Peñalver ayer.')).toEqual([
+      ['name', 'Ordóñez Zúñiga'],
+      ['name', 'Yagüe Peñalver'],
+    ]);
+    expect(texts('Titular: Zúñiga')).toEqual([['name', 'Zúñiga']]);
+    expect(texts('El Premio Nueva Tierra')).toEqual([]);
+    expect(texts('Titular: Tienda')).toEqual([]);
+  });
+
   it('acepta nombres fuera del diccionario si se repiten o van tras una etiqueta', () => {
     expect(texts('John Smith firmó.\nJohn Smith dirige la sociedad.')).toEqual([
       ['name', 'John Smith'],

@@ -145,26 +145,198 @@ export interface DetectOptions {
  * presenta siempre como propuestas que el usuario revisa antes de censurar.
  */
 
-/** Nombres de pila frecuentes en español (sin tildes, minúsculas, sin «ñ»). */
-const GIVEN_NAMES = new Set<string>(
-    'aaron abel abigail abraham adela adelaida adolfo adrian adriana agueda agustin aida aina aire aitor alba albert alberto aleix alejandra alejandro alesander alex alexandra alexandru alfonso alfredo ali alicia alisson alonso alvaro amador amalia amanda amaya amel amelia amparo ana anabel anastasia andrea andres angel angela angelica angeles anibal anna anton antonia antonio anuncia araceli arancha arantxa arantzazu arcelia argen ariadna ariel arnaldo arturo ascension asier assia aurea aurelia aurora axel aya azahara azucena beatriz begona belen benedicto benito benjamin bernardo bianca blanca blas borja braulio brenda bruno candela candido carla carlos carme carmen carolina casimiro catalina cayo celia cesar chema chloe cinta clara claudia clemente concepcion consolacion constanza cristian cristina cristobal cynthia dan daniel daniela dario david diana diego dimitri dolores domingo domingos duarte duna edgar edison eduardo elena elias elif elisa elisabeth eloy elsa elvira emilia emilio emma enmanuel enrique eo eric erica erik erna ernesto esperanza esteban estefania estela ester esther eugenio eugenia eva evelyn fabian fabiola fatima faustino federico felipe felix fernando filomena florencio florencia florinda frida frandcisco gabriel gabriela gema genoveva georgina gerard gerardo german gisela gloria gonzalo graciela gregorio guadalupe guillermo gustavo hamza haitam hectar hector helena helio henar henry herman hugo humberto ibai iban ignacio igor iker imanol ines inmaculada irene iris iria isabel isaac isidoro isidro ismael ivan jacobo jaime javier jennifer jessica jesus joaquin joel jokin jon jorge josafat jose josefa josefina josep juan juana julia julian julieta julio karim kurt laia laura leandro leo leon leonardo leonor leticia lidia loren lorenzo lorena lourdes lucas lucia luciano luis luisa luka luna luz macarena magdalena maialen manuel manuela marc marcelo marco margarita maria mariano maribel mariluz mario marisol marlen marcos martha martin martina mateo matias mauricio maxi maximiliano mehdi mercedes merche michael miguel mihaela miranda miriam modesta mohamed mohammed monica montserrat muhsin muyayad nadia nahikari naiara narciso natalia nataly nathan natividad nerea nicolas nicol nieves noa noelia noemi nuria octavio olga oliver oscar pablo paola patricia patricio paula paulino pedro pilar piedad pablo rafael raimundo raquel raul rebecca regina remedios reyes ricardo rita robert roberto rocio rodrigo roger roman rosa rosalia rosario rosendo ruben rufino ruth sabina santiago sara saul sebastian sergio silvia simon sofia soledad sonia susana tamara tania tarek tania teo teresa tomas ubaldo unai uriel valentin valeria vanesa vanessa vicenta vicente victor victoria violeta virginia wenceslao wendy xavier xiomara yago yasmina yolanda yoselin yusra zaida zamira zaira zoe'.split(
-      ' ',
-    ),
-);
+/**
+ * Conjunto de palabras normalizadas como las del texto (`normalizeWord`: sin tildes ni
+ * diéresis, «ñ» → «n», minúsculas). Así una entrada escrita «ordóñez» coincide igual que
+ * «ordonez» y no quedan entradas que nunca casan.
+ */
+function wordSet(words: string): Set<string> {
+  return new Set(words.split(/\s+/).filter(Boolean).map(normalizeWord));
+}
 
-/** Apellidos frecuentes en España (sin tildes, minúsculas, sin «ñ»). */
-const SURNAMES = new Set<string>(
-    'abascal abad abadia abellan acero acosta acuna adan adrian agudo aguado aguilar aguilera aguirre alarcon alba albarran alberdi alberdi alcala alcaraz alcaide alcantara alcazar aldana alegre alejandro aleman alfaro alfonzo aliseda almagro almansa almeida almonacid almusa alomar alonso alvarado alvarez alvarez amador amaya ameneiro amezaga amigo amores ana andrade andres anguita angulo anton antona aparicio apesteguia aranda araujo araya arce arco arcos arellano arevalo arguelles arias aristizabal armada arnal arnaiz arnao arque arrabal arranz arrese arriaga arribas arrieta arrojo arroyo arteaga arteta artigas asensio asenjo asuncion astudillo atienza avila ayala ayuso aznar azcona baeza bailon ballester balle balsera baltanas banegas barahona barbera barba bardaji barcelo baron barquero barrera barreto barrio barrios barroso bartolome barbero bascon bascones bautista beato becerra bedoya belda beltran benavente benavides benitez benito becerro bermejo bernabe bernal berrocal berrio betancor betancourt beza bilbao blanca blanch blanco blanes blesa bocanegra boix bola bolanos bolea bonilla borja boro borras bosh bote botella bravo brenes briz brizuela brunet bueno caballero cabello cabezas cabrera cabrero caceres caldera calderon calle calleja calvo calzada camarasa camarero campillo campoy campos canal canalejas canales cano cantero canovas canto cantos caamano capdevila carbajo carbonell carbonero cardenas cardeña cardona carmona caro carrasco carretero carrillo carrion carrizosa carvajal casado casal casals casanova casas casasnovas cascon casero castaneyra castell castro castillo castrillo casillas casillas casuso catena cavada cazalla ceballos cebrian cecilia cediel celdran celaya cerezo cervantes cervantes cid cimadevila cintado cisneros cobo cocero codina coello cofrades colas colino collado coloma colon colmenero corbalan cordero cordoba cornejo corona coronado corral corrales corredor correa corte cortes cortina cosano costa costa crespo cristobal cruz cuadra cuadrado cuadros cuenca cuervo cuesta cueto cuevas curiel damaso daza delgado delatorre diaz diego dominguez donoso dorado duarte duenas duque duran duro echarri echevarria echeverria egido elias encalada encinas enrique escamilla escobar escobedo escriche escudero esparza espada espana esparza espin espinar espinel espinosa espinosa esplugues esquivel esteve estevez estrada estrella etxebarria eusebio egea fajardo falcon falla fanjul felipe feliu feo feijoo ferna fernandes fernandez ferrandez ferrer ferreiro ferreira ferreiro ferriz fierro figueras fiol flores florian font fontanals fonte fornes foronda fraguas franch francisco franco frias fuente fuentes fuertes fulgencio fumado gadea gaitan galan galarza galceran galera gallego gallardo gallegos galindo gallo galvez gamallo gamboa gandia gandul gaona garay garcia garde garduno garrido garces garma garre garrido garriga garzon gasco gascon gasull gavilan gavira gay gayan genealogia gila gil gili gimenez giner gines girona godoy gomez gonad gonga gongora gonzalez goñi gordillo gordo gordaliza gracia grajales grao granados granda grande gregorio greco gual guanche guardado guardia guardiola guasch guerra guerrero guillen guillamon guillot guirao guitart guiterrez gutierrez guzman hermanez hernandez hernan hernanadez herrando herrera herrero herrero hervias hidalgo higuera higueras higueruela hinojosa hipola hoyos hoz huerta huertas hueso huelamo hurtado igual iglesias iglesias illan illana infante iniesta inocencio iranzo iribarne irigoyen iriondo isabel isasi isidro izarra izagirre izquierdo jabardo jaen jara jaramillo jareno jauregui javaloyes jerez jimenez jodar jordan jorge jose joven joya juan juanola juderias jurado justo lacalle lacruz ladero lafuente lagares laguna lama lamela lamas landa landete lantigua lanza lara lardizabal largo larrauri larrea lasa lasarte lasierra laso lastra latorre laura laureda lazo leal lebrero leal leon leonardo leonor letona leyva lezaun lezcano lima linaza linares liste lizana lizaur llado llamas llanos llarena lledo llinares llorens llorente lloret lluch lluesma lobato lobera lodosa logrono lomas lombao lomba lopes lopez lorenzo lozano lucas lucena lucio lugo luque macia machin macho madorran madrazo madrid madrigal macias maestre magan magdaleno magro mahiques mainar majuelo maldonado mallol mallorca mancebo manchado mancilla mancebo manda manero mangas manjon manrique mansilla manso mantilla manuel manzanares manzano maqueda marcos marco margalef maria marin marinas mariño marques marquez marti martin martin martinez martorell marzal mas masia masso masot matas mateo mateu matilla mato maya mayoral mayordomo mayor maza mazariegos mazas mazo mediavilla medel mediano medina mejias mejia melchor melendo melero melian melo melon mendez mendieta mendiola mendizabal mena mendoza menendez meneses mengibar menoyo merida merino merlo mesa meseguer mesas mestres metola mielgo miguel miguelez mijares milla milla millan millas millares mimbela mina minaya minero miota mira miralles miras miron misa miñana mocholi modrego mohamed mohedano mojarro molas molina molinero moliner molla molleja mon real moncada mondejar moneo monfort monje monreal monroy montagud montane montaner montavez monteagudo montejo montenegro montero montes montesinos montiel montilla montoliu montoro montoya montserrat montull monzon mora morais mora morales moral moral moral moraleda morales moran morato morcillo moreno morente morera moriana morillas morillo moro morote moruno mosa moya moyano mozo muela muino mula muniz munoz muro murcia muriel murillo muruais musoles nava navarro naranjo navares navas naya nicolas nieto nieva nieves nogales noguera nogueras nogues nogueira nolasco noriega novoa nueva nunez nunez obregon ocampo ocana ochoa olalla olano olarte oliva olivar olivares oliver olivera olivares olmedo olmeda olmo olmos olona olveira oltra oller onate onieva ordoñez orduna orellana orihuela orive oropesa ortega orti ortiz orozco orrego ortuño ortega osca osorio osuna otero oto otxoa oviedo oyola oña pablo pacheco pacho padilla padron paez pagaegui page palacin palacio palacio palacios palau palazon palencia pallares pallas palma palomar palomares palomero palomo pampin panadero pandos pando paniagua pantoja paños paradela paramo paredes paris parra parraga parrilla partal pascual pastor pastrana paterna patino paton paya payan paz pedrajas pedraza pedregosa pedrero pedrosa pedro pedrosa peguero pelaez pellicer pellon pena penades penas pendas peña peñalver peñaranda peñarrubia peñuela pera peral perales peralvarez peralta peral perdomo perea pereda pereira perez perez peris perlines perona perpiñan perez pertegas pesquera petinal pezzi pico pidal pineda pinar pino pinos pinta pinto piquer pita pizarro pla plana planas planells pla plasencia plaza plazoleta pleite pliego poblador pocero pons pol pola polanco pomer poo porcel porras portela portell portillo porto portugal posada poveda povedano pozo prado prados prado prados payatos preciado pregigueiro premio presa prieto prieto principe prats prat prado pueyo puente puentes puertas puerto puig pulgar pujalte pujol pujante pulido quejido quevedo quiles quinta quintana quintela quiros quintero quispe rabago raba rafael raigada raimundo rajado ramila ramirez ramon ramos rando ranero rapado raspall ravelo raya real rebordinos recacha recarte recena recio redondo rega regalado regidor reguera reguero regulez reig reina reino reinoso reja rejano relano remesal remiro renteria requena respaldiza revaliente revenga revilla rey reyes reyna riba ribas ribeiro ribes ricarte ricardo rico rincon rio rioboo rioboo rios rioja ripoll risco rivas rivas rivera rivero robayna robelledo robledo robles robres roca rocandio rocha rodal rodela rodeño rodenas rodil rodrigo rodriguez roig rojas rojo rola roldan rollan romaguera roman romero romera romo roman ron roncal rondeño ropero roqueta ros rosado rosales rosario rosell rosete rossello rosua roya rozas rubiales rubio rubira rueda ruedas rufo ruiz rumi rupalo ruperez rus rusinol saavedra saborido sabucedo sacedo sada saenz saez sagardoy saguier sainz salas salado salazar salcedo saldaña salgado salguero salido salido salinero salinas salmeron salom salvador salvatierra salvo sanabria sanchez sancho sande sandomingo sandoval sanjuan sanmartin sanmiguel sanroman sansegundo santero santamaria santana santandreu santaren santelices santiago santidrian santillana santin santiso santo santos sanz saorin sardon saro sarrate sarria sastre sastron saura sauz saavedra saval schmidt secades seco sedano segarra segovia segui segura seijas seijo selles sembrera sempere senent sepulveda sequi serra serradilla serrano serrat sese sierra sesma sese sidro silva simarro simon siñeriz siqueira sobrado sobrino socorro socuellamos solana solano solar soldevila soler soles solis solla solloso solorzano somoza sonia sopeña soqueda soria soriano sorribas sors sostoa sotelo soto sotoca sovero suarez suarez suay suelves suero suja sulleiro sumalla surroca susin tabares tabla taboada tafalla talavera tallada tamames tamarit tamayo tampanillo tarancon tarazona tarrason tarres tarrida tarrio tavares tebar teijeiro tejada tejeda tejero tejido tejero tellez tello temino tena tenorio teodoro teba teixido tejera tejada tellado templado tena tepa teran terol terron teruel tesoro tienda tienza tierra tienza timon tinoco tio tiscar tobar tobias toca toche tojal toldos toldra toledano toledo toll toledo tolosa tomas tome tomiño tono toraño tordera tordesillas tore torella tores toribio torija torio tornero torno toro torralba torralbo torre torrealba torrecilla torregrosa torrente torres torres torrico torrubia tortosa tortajada tosantos toscano tostado toston tovar tovar toba tovar trama trapero traver trelles trigo trigueros trillo trijueque trinidad trigo tristan triana trigo troyano trujillo trujillo tube tuero tugores tul tuñon turrion ubago ubieto ubilla uceta ugarte ugidos ugaz ugena ugia ulacia ulloa ulldemolins umbria unanue unamuno unanua unceta ungria upiegos urabayen urbano urbina urcelay urcola urda urdiain uria uribarri uribe uribes urio urkijo urquia urquiza urrea urrecha urresti urrutia urtiaga uruburu usabiaga usandizaga usanos usero usieto uson usoz ustero usua utor uyarra uceda ucedo ullo umez uzquiano uzuriaga vaca vada valcarcel valdeon valderrama valdes valdivia valdivielso valencia valenciano valentin valenzuela valera valero valiente valino valle vallejo valles vallejo valls valverde vazquez vega vegas velasco velarde velazquez velez vello velo vidal vidales vidania vidart vidondo vieira viera vigara vigario vigil vigo vila vilalta vilana vilardell vilaseca vilches vilella viles villa villacampa villadangos villalba villalobos villalon villalba villamarin villamor villanueva villar villarejo villarroel villaseca villatoro villaverde villen villena villeta villodres vives vivanco vivas vivero vizcaino vizcarra yagüe yanez yanez yañez yebra yebenes yebra yelamos yepes yerro yeste yetano yglesias ynzenga yoldi yoldi yubero yugueros yunta yurrita yus zaera zamora zamorano zambrano zamorano zapata zapater zapatero zaragoza zaragozano zarco zafra zarza zarzosa zaton zorrilla zubeldia zubia zubiaurre zubieta zubillaga zubiri zubizarreta zubeldia zubiria zueco zuñiga zurdo zurita zurro zuzuarregui'.split(
-      ' ',
-    ),
-);
+/** Nombres de pila frecuentes en español. */
+const GIVEN_NAMES = wordSet(`
+  aaron abel abigail abraham adela adelaida adolfo adrian adriana agueda agustin aida aina aire
+  aitor alba albert alberto aleix alejandra alejandro alesander alex alexandra alexandru alfonso
+  alfredo ali alicia alisson alonso alvaro amador amalia amanda amaya amel amelia amparo ana
+  anabel anastasia andrea andres angel angela angelica angeles anibal anna anton antonia antonio
+  anuncia araceli arancha arantxa arantzazu arcelia argen ariadna ariel arnaldo arturo ascension
+  asier assia aurea aurelia aurora axel aya azahara azucena beatriz begona belen benedicto benito
+  benjamin bernardo bianca blanca blas borja braulio brenda bruno candela candido carla carlos
+  carme carmen carolina casimiro catalina cayo celia cesar chema chloe cinta clara claudia
+  clemente concepcion consolacion constanza cristian cristina cristobal cynthia dan daniel daniela
+  dario david diana diego dimitri dolores domingo domingos duarte duna edgar edison eduardo elena
+  elias elif elisa elisabeth eloy elsa elvira emilia emilio emma enmanuel enrique eo eric erica
+  erik erna ernesto esperanza esteban estefania estela ester esther eugenio eugenia eva evelyn
+  fabian fabiola fatima faustino federico felipe felix fernando filomena florencio florencia
+  florinda frida francisco gabriel gabriela gema genoveva georgina gerard gerardo german gisela
+  gloria gonzalo graciela gregorio guadalupe guillermo gustavo hamza haitam hector helena helio
+  henar henry herman hugo humberto ibai iban ignacio igor iker imanol ines inmaculada irene iris
+  iria isabel isaac isidoro isidro ismael ivan jacobo jaime javier jennifer jessica jesus joaquin
+  joel jokin jon jorge josafat jose josefa josefina josep juan juana julia julian julieta julio
+  karim kurt laia laura leandro leo leon leonardo leonor leticia lidia loren lorenzo lorena
+  lourdes lucas lucia luciano luis luisa luka luna luz macarena magdalena maialen manuel manuela
+  marc marcelo marco margarita maria mariano maribel mariluz mario marisol marlen marcos martha
+  martin martina mateo matias mauricio maxi maximiliano mehdi mercedes merche michael miguel
+  mihaela miranda miriam modesta mohamed mohammed monica montserrat muhsin muyayad nadia nahikari
+  naiara narciso natalia nataly nathan natividad nerea nicolas nicol nieves noa noelia noemi nuria
+  octavio olga oliver oscar pablo paola patricia patricio paula paulino pedro pilar piedad rafael
+  raimundo raquel raul rebecca regina remedios reyes ricardo rita robert roberto rocio rodrigo
+  roger roman rosa rosalia rosario rosendo ruben rufino ruth sabina santiago sara saul sebastian
+  sergio silvia simon sofia soledad sonia susana tamara tania tarek teo teresa tomas ubaldo unai
+  uriel valentin valeria vanesa vanessa vicenta vicente victor victoria violeta virginia wenceslao
+  wendy xavier xiomara yago yasmina yolanda yoselin yusra zaida zamira zaira zoe
+`);
+
+/** Apellidos frecuentes en España. */
+const SURNAMES = wordSet(`
+  abascal abad abadia abellan acero acosta acuna adan adrian agudo aguado aguilar aguilera aguirre
+  alarcon alba albarran alberdi alcala alcaraz alcaide alcantara alcazar aldana alegre alejandro
+  aleman alfaro alfonzo aliseda almagro almansa almeida almonacid almusa alomar alonso alvarado
+  alvarez amador amaya ameneiro amezaga amigo amores ana andrade andres anguita angulo anton
+  antona aparicio apesteguia aranda araujo araya arce arco arcos arellano arevalo arguelles arias
+  aristizabal armada arnal arnaiz arnao arque arrabal arranz arrese arriaga arribas arrieta arrojo
+  arroyo arteaga arteta artigas asensio asenjo asuncion astudillo atienza avila ayala ayuso aznar
+  azcona baeza bailon ballester balle balsera baltanas banegas barahona barbera barba bardaji
+  barcelo baron barquero barrera barreto barrio barrios barroso bartolome barbero bascon bascones
+  bautista beato becerra bedoya belda beltran benavente benavides benitez benito becerro bermejo
+  bernabe bernal berrocal berrio betancor betancourt beza bilbao blanca blanch blanco blanes blesa
+  bocanegra boix bola bolanos bolea bonilla borja boro borras bosh bote botella bravo brenes briz
+  brizuela brunet bueno caballero cabello cabezas cabrera cabrero caceres caldera calderon calle
+  calleja calvo calzada camarasa camarero campillo campoy campos canal canalejas canales cano
+  cantero canovas canto cantos caamano capdevila carbajo carbonell carbonero cardenas cardena
+  cardona carmona caro carrasco carretero carrillo carrion carrizosa carvajal casado casal casals
+  casanova casas casasnovas cascon casero castaneyra castell castro castillo castrillo casillas
+  casuso catena cavada cazalla ceballos cebrian cecilia cediel celdran celaya cerezo cervantes cid
+  cimadevila cintado cisneros cobo cocero codina coello cofrades colas colino collado coloma colon
+  colmenero corbalan cordero cordoba cornejo corona coronado corral corrales corredor correa corte
+  cortes cortina cosano costa crespo cristobal cruz cuadra cuadrado cuadros cuenca cuervo cuesta
+  cueto cuevas curiel damaso daza delgado delatorre diaz diego dominguez donoso dorado duarte
+  duenas duque duran duro echarri echevarria echeverria egido elias encalada encinas enrique
+  escamilla escobar escobedo escriche escudero esparza espada espana espin espinar espinel
+  espinosa esplugues esquivel esteve estevez estrada estrella etxebarria eusebio egea fajardo
+  falcon falla fanjul felipe feliu feo feijoo fernandes fernandez ferrandez ferrer ferreiro
+  ferreira ferriz fierro figueras fiol flores florian font fontanals fonte fornes foronda fraguas
+  franch francisco franco frias fuente fuentes fuertes fulgencio fumado gadea gaitan galan galarza
+  galceran galera gallego gallardo gallegos galindo gallo galvez gamallo gamboa gandia gandul
+  gaona garay garcia garde garduno garrido garces garma garre garriga garzon gasco gascon gasull
+  gavilan gavira gay gayan gila gil gili gimenez giner gines girona godoy gomez gonga gongora
+  gonzalez goni gordillo gordo gordaliza gracia grajales grao granados granda grande gregorio
+  greco gual guanche guardado guardia guardiola guasch guerra guerrero guillen guillamon guillot
+  guirao guitart gutierrez guzman hernandez hernan herrando herrera herrero hervias hidalgo
+  higuera higueras higueruela hinojosa hipola hoyos hoz huerta huertas hueso huelamo hurtado igual
+  iglesias illan illana infante iniesta inocencio iranzo iribarne irigoyen iriondo isabel isasi
+  isidro izarra izagirre izquierdo jabardo jaen jara jaramillo jareno jauregui javaloyes jerez
+  jimenez jodar jordan jorge jose joven joya juan juanola juderias jurado justo lacalle lacruz
+  ladero lafuente lagares laguna lama lamela lamas landa landete lantigua lanza lara lardizabal
+  largo larrauri larrea lasa lasarte lasierra laso lastra latorre laura laureda lazo leal lebrero
+  leon leonardo leonor letona leyva lezaun lezcano lima linaza linares liste lizana lizaur llado
+  llamas llanos llarena lledo llinares llorens llorente lloret lluch lluesma lobato lobera lodosa
+  logrono lomas lombao lomba lopes lopez lorenzo lozano lucas lucena lucio lugo luque macia machin
+  macho madorran madrazo madrid madrigal macias maestre magan magdaleno magro mahiques mainar
+  majuelo maldonado mallol mallorca mancebo manchado mancilla manda manero mangas manjon manrique
+  mansilla manso mantilla manuel manzanares manzano maqueda marcos marco margalef maria marin
+  marinas marino marques marquez marti martin martinez martorell marzal mas masia masso masot
+  matas mateo mateu matilla mato maya mayoral mayordomo mayor maza mazariegos mazas mazo
+  mediavilla medel mediano medina mejias mejia melchor melendo melero melian melo melon mendez
+  mendieta mendiola mendizabal mena mendoza menendez meneses mengibar menoyo merida merino merlo
+  mesa meseguer mesas mestres metola mielgo miguel miguelez mijares milla millan millas millares
+  mimbela mina minaya minero miota mira miralles miras miron misa minana mocholi modrego mohamed
+  mohedano mojarro molas molina molinero moliner molla molleja monreal moncada mondejar moneo
+  monfort monje monroy montagud montane montaner montavez monteagudo montejo montenegro montero
+  montes montesinos montiel montilla montoliu montoro montoya montserrat montull monzon mora
+  morais morales moral moraleda moran morato morcillo moreno morente morera moriana morillas
+  morillo moro morote moruno mosa moya moyano mozo muela muino mula muniz munoz muro murcia muriel
+  murillo muruais musoles nava navarro naranjo navares navas naya nicolas nieto nieva nieves
+  nogales noguera nogueras nogues nogueira nolasco noriega novoa nunez obregon ocampo ocana ochoa
+  olalla olano olarte oliva olivar olivares oliver olivera olmedo olmeda olmo olmos olona olveira
+  oltra oller onate onieva ordonez orduna orellana orihuela orive oropesa ortega orti ortiz orozco
+  orrego ortuno osca osorio osuna otero oto otxoa oviedo oyola ona pablo pacheco pacho padilla
+  padron paez pagaegui page palacin palacio palacios palau palazon palencia pallares pallas palma
+  palomar palomares palomero palomo pampin panadero pandos pando paniagua pantoja panos paradela
+  paramo paredes paris parra parraga parrilla partal pascual pastor pastrana paterna patino paton
+  paya payan paz pedrajas pedraza pedregosa pedrero pedrosa pedro peguero pelaez pellicer pellon
+  pena penades penas pendas penalver penaranda penarrubia penuela pera peral perales peralvarez
+  peralta perdomo perea pereda pereira perez peris perlines perona perpinan pertegas pesquera
+  petinal pezzi pico pidal pineda pinar pino pinos pinta pinto piquer pita pizarro pla plana
+  planas planells plasencia plaza pleite pliego poblador pocero pons pol pola polanco pomer poo
+  porcel porras portela portell portillo porto portugal posada poveda povedano pozo prado prados
+  preciado pregigueiro presa prieto principe prats prat pueyo puente puentes puertas puerto puig
+  pulgar pujalte pujol pujante pulido quejido quevedo quiles quinta quintana quintela quiros
+  quintero quispe rabago raba rafael raigada raimundo rajado ramila ramirez ramon ramos rando
+  ranero rapado raspall ravelo raya real rebordinos recacha recarte recena recio redondo rega
+  regalado regidor reguera reguero regulez reig reina reino reinoso reja rejano relano remesal
+  remiro renteria requena respaldiza revaliente revenga revilla rey reyes reyna riba ribas ribeiro
+  ribes ricarte ricardo rico rincon rio rioboo rios rioja ripoll risco rivas rivera rivero robayna
+  robelledo robledo robles robres roca rocandio rocha rodal rodela rodeno rodenas rodil rodrigo
+  rodriguez roig rojas rojo rola roldan rollan romaguera roman romero romera romo ron roncal
+  rondeno ropero roqueta ros rosado rosales rosario rosell rosete rossello rosua roya rozas
+  rubiales rubio rubira rueda ruedas rufo ruiz rumi rupalo ruperez rus rusinol saavedra saborido
+  sabucedo sacedo sada saenz saez sagardoy saguier sainz salas salado salazar salcedo saldana
+  salgado salguero salido salinero salinas salmeron salom salvador salvatierra salvo sanabria
+  sanchez sancho sande sandomingo sandoval sanjuan sanmartin sanmiguel sanroman sansegundo santero
+  santamaria santana santandreu santaren santelices santiago santidrian santillana santin santiso
+  santo santos sanz saorin sardon saro sarrate sarria sastre sastron saura sauz saval schmidt
+  secades seco sedano segarra segovia segui segura seijas seijo selles sembrera sempere senent
+  sepulveda sequi serra serradilla serrano serrat sese sierra sesma sidro silva simarro simon
+  sineriz siqueira sobrado sobrino socorro socuellamos solana solano solar soldevila soler soles
+  solis solla solloso solorzano somoza sonia sopena soqueda soria soriano sorribas sors sostoa
+  sotelo soto sotoca sovero suarez suay suelves suero suja sulleiro sumalla surroca susin tabares
+  tabla taboada tafalla talavera tallada tamames tamarit tamayo tampanillo tarancon tarazona
+  tarrason tarres tarrida tarrio tavares tebar teijeiro tejada tejeda tejero tejido tellez tello
+  temino tena tenorio teodoro teba teixido tejera tellado templado tepa teran terol terron teruel
+  tienza timon tinoco tio tiscar tobar tobias toca toche tojal toldos toldra toledano toledo toll
+  tolosa tomas tome tomino tono torano tordera tordesillas tore torella tores toribio torija torio
+  tornero torno toro torralba torralbo torre torrealba torrecilla torregrosa torrente torres
+  torrico torrubia tortosa tortajada tosantos toscano tostado toston tovar toba trapero traver
+  trelles trigo trigueros trillo trijueque trinidad tristan triana troyano trujillo tube tuero
+  tugores tul tunon turrion ubago ubieto ubilla uceta ugarte ugidos ugaz ugena ugia ulacia ulloa
+  ulldemolins umbria unanue unamuno unanua unceta ungria upiegos urabayen urbano urbina urcelay
+  urcola urda urdiain uria uribarri uribe uribes urio urkijo urquia urquiza urrea urrecha urresti
+  urrutia urtiaga uruburu usabiaga usandizaga usanos usero usieto uson usoz ustero usua utor
+  uyarra uceda ucedo ullo umez uzquiano uzuriaga vaca vada valcarcel valdeon valderrama valdes
+  valdivia valdivielso valencia valenciano valentin valenzuela valera valero valiente valino valle
+  vallejo valles valls valverde vazquez vega vegas velasco velarde velazquez velez vello velo
+  vidal vidales vidania vidart vidondo vieira viera vigara vigario vigil vigo vila vilalta vilana
+  vilardell vilaseca vilches vilella viles villa villacampa villadangos villalba villalobos
+  villalon villamarin villamor villanueva villar villarejo villarroel villaseca villatoro
+  villaverde villen villena villeta villodres vives vivanco vivas vivero vizcaino vizcarra yague
+  yanez yebra yebenes yelamos yepes yerro yeste yetano yglesias ynzenga yoldi yubero yugueros
+  yunta yurrita yus zaera zamora zamorano zambrano zapata zapater zapatero zaragoza zaragozano
+  zarco zafra zarza zarzosa zaton zorrilla zubeldia zubia zubiaurre zubieta zubillaga zubiri
+  zubizarreta zubiria zueco zuniga zurdo zurita zurro zuzuarregui
+`);
 
 /** Palabras que empiezan con mayúscula pero no son nombres propios de persona. */
-const NAME_STOPWORDS = new Set<string>(
-    'el la los las un una unos unas de del al a en y o e u con por para sin sobre entre desde hasta segun como que que si no se su sus mi mis tu tus nuestro nuestra este esta estos estas ese esa eso aquel aquella otro otra todo toda todos todas cada ningun ninguna algun alguna muchos muchas muy mas menos tan tanto cuanto cuando donde quien quienes cual cuales le les lo me te nos os yo usted ustedes don doña dona señor senor señora senora sr sra srta d dr dra dña dni nie cif nif iban ccc telefono tel movil fax email correo mail web www http https com org net es pdf doc docx jpg png anexo anexos pagina paginas pagina hoja hoja referencia ref exp expediente asunto fecha lugar firmado firmada firma sello cliente proveedor empresa sociedad sl sa slu sll slne cb scp sc s co op ai ud te a c b d f g h j k l m n p q r s t v w x z euro euros eur usd total subtotal iva base importe cantidad precio unitario descripcion observaciones nota notas ejemplo nombre apellidos apellido direccion domicilio calle avenida plaza paseo camino carretera ctra ronda travesia urbanizacion urbanización poligono poligono industrial barrio paraje km numero num n nro piso puerta escalera bloque portal bajo entresuelo principal izquierda derecha cp codigo postal provincia municipio localidad ciudad pueblo pais pais comunidad region estado distrito zona apartado correos buzon buzón tel fax denominacion denominacion denominación razon razon social razon titulo titulo capitulo seccion seccion sección articulo articulo artículo anexo tabla figura grafico grafico gráfico imagen ilustracion ilustracion ilustración nota pie fuente autor autores resumen indice indice índice contenido contenidos pagina mes enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre lunes martes miercoles miércoles jueves viernes sabado sábado domingo primer segunda tercer cuarto quinto sexto septimo séptimo octavo noveno decimo décimo acta acuerdo clausula cláusula clausulas contrato convenio presupuesto factura facturas recibo nomina nómina certificado certificacion consorcio comunidad mancomunidad ayuntamiento ministerio consejeria consejería junta gobierno delegacion delegación subdelegacion subdelegación diputacion diputación administracion administración hacienda tesoreria tesorería seguridad social seg social agencia instituto fundacion fundación asociacion asociación colegio universidad escuela centro hospital clinica clínica oficina sucursal banco caja cooperativa mutua aseguradora abogado abogada notario notaria notaría juez juzgado fiscal defensa procurador medico médico doctora enfermero enfermera profesor profesora alumno alumna director directora gerente administrador administradora apoderado representante responsable titular interesado interesada solicitante beneficiario beneficiaria arrendador arrendatario vendedor comprador empleado empleada trabajador trabajadora proveedor contratista subcontrata'.split(
-      ' ',
-    ),
-);
+const NAME_STOPWORDS = wordSet(`
+  el la los las un una unos unas de del al a en y o e u con por para sin sobre entre desde hasta
+  segun como que si no se su sus mi mis tu tus nuestro nuestra este esta estos estas ese esa eso
+  aquel aquella otro otra todo toda todos todas cada ningun ninguna algun alguna muchos muchas muy
+  mas menos tan tanto cuanto cuando donde quien quienes cual cuales le les lo me te nos os yo
+  usted ustedes don dona senor senora sr sra srta d dr dra dna dni nie cif nif iban ccc telefono
+  tel movil fax email correo mail web www http https com org net es pdf doc docx jpg png anexo
+  anexos pagina paginas hoja referencia ref exp expediente asunto fecha lugar firmado firmada
+  firma sello cliente proveedor empresa sociedad sl sa slu sll slne cb scp sc s co op ai ud c b f
+  g h j k l m n p q r t v w x z euro euros eur usd total subtotal iva base importe cantidad precio
+  unitario descripcion observaciones nota notas ejemplo nombre apellidos apellido direccion
+  domicilio calle avenida plaza paseo camino carretera ctra ronda travesia urbanizacion poligono
+  industrial barrio paraje km numero num nro piso puerta escalera bloque portal bajo entresuelo
+  principal izquierda derecha cp codigo postal provincia municipio localidad ciudad pueblo pais
+  comunidad region estado distrito zona apartado correos buzon denominacion razon social titulo
+  capitulo seccion articulo tabla figura grafico imagen ilustracion pie fuente autor autores
+  resumen indice contenido contenidos mes enero febrero marzo abril mayo junio julio agosto
+  septiembre setiembre octubre noviembre diciembre lunes martes miercoles jueves viernes sabado
+  domingo primer segunda tercer cuarto quinto sexto septimo octavo noveno decimo acta acuerdo
+  clausula clausulas contrato convenio presupuesto factura facturas recibo nomina certificado
+  certificacion consorcio mancomunidad ayuntamiento ministerio consejeria junta gobierno
+  delegacion subdelegacion diputacion administracion hacienda tesoreria seguridad seg agencia
+  instituto fundacion asociacion colegio universidad escuela centro hospital clinica oficina
+  sucursal banco caja cooperativa mutua aseguradora abogado abogada notario notaria juez juzgado
+  fiscal defensa procurador medico doctora enfermero enfermera profesor profesora alumno alumna
+  director directora gerente administrador administradora apoderado representante responsable
+  titular interesado interesada solicitante beneficiario beneficiaria arrendador arrendatario
+  vendedor comprador empleado empleada trabajador trabajadora contratista subcontrata
+`);
 
 /** Partículas que pueden ir entre el nombre y los apellidos. */
 const NAME_PARTICLES = new Set([
@@ -204,7 +376,8 @@ const NAME_JOINER = String.raw`(?:de|del|la|las|los|san|santa|da|do|dos|das|van|
 const NAME_SEP = String.raw`[ \t\u00a0]{1,3}`;
 
 /** Ignora palabras que parecen nombre pero son lugares conocidos u otras entidades. */
-const NOT_PERSON_PLACES = new Set<string>([
+const NOT_PERSON_PLACES = new Set<string>(
+  [
   'madrid', 'barcelona', 'valencia', 'sevilla', 'bilbao', 'malaga', 'granada',
   'zaragoza', 'murcia', 'alicante', 'valladolid', 'vigo', 'gijon', 'coruna',
   'palma', 'toledo', 'salamanca', 'cordoba', 'huelva', 'jaen', 'almeria',
@@ -222,7 +395,8 @@ const NOT_PERSON_PLACES = new Set<string>([
   'orange', 'endesa', 'iberdrola', 'santander', 'bbva', 'caixabank', 'repsol',
   'inditex', 'mercadona', 'carrefour', 'elcorte', 'corte', 'ingles', 'decathlon',
   'betis', 'balompie',
-]);
+  ].map(normalizeWord),
+);
 
 const ROMAN_NUMERALS = new Set([
   'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv',
@@ -382,9 +556,7 @@ function isCapitalizedName(word: string): boolean {
 }
 
 /** Tratamientos que pueden preceder al nombre («Don», «Dra.», «Sr.»). */
-const NAME_TITLES = new Set([
-  'don', 'dona', 'doña', 'dña', 'dna', 'd', 'dr', 'dra', 'sr', 'sra', 'srta', 'prof', 'lic', 'ilmo', 'ilma',
-]);
+const NAME_TITLES = wordSet('don dona dna d dr dra sr sra srta prof lic ilmo ilma');
 
 /** Quita los tratamientos iniciales de una secuencia de palabras. */
 function dropLeadingTitles(words: string[]): string[] {
