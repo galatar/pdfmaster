@@ -25,6 +25,7 @@ export default defineConfig({
     port: 4173,
     allowedHosts: true,
   },
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,

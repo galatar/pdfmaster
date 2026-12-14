@@ -45,11 +45,13 @@ import {
 import { usePdfLoader } from '../context/PdfLoaderContext';
 import { checkOcrAvailability, ocrPageToTextIndex, terminateOcr } from '../lib/ocr';
 import { anonymizePdf } from '../lib/pdfOperations';
+import { detectPeopleLocal, terminateNer } from '../lib/ner';
 import { inspectPdf } from '../lib/pdfSecurity';
 import { PII_CATEGORY_LABELS, type HeuristicStats } from '../lib/pii';
 import {
   buildPageTextIndex,
   detectOnPage,
+  rectsForRange,
   type PageTextIndex,
 } from '../lib/textGeometry';
 import { baseFileName, clamp, downloadPdf, formatBytes, uid } from '../lib/utils';
@@ -138,6 +140,8 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
   const [customTerms, setCustomTerms] = useState<string[]>([]);
   const [wholeWord, setWholeWord] = useState(true);
   const [ocrMode, setOcrMode] = useState<OcrMode>('scanned');
+  const [useNer, setUseNer] = useState(false);
+  const [nerWarning, setNerWarning] = useState<string | null>(null);
   const [ocrAvailable, setOcrAvailable] = useState<boolean | null>(null);
   const [looksScanned, setLooksScanned] = useState(false);
 
@@ -190,6 +194,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
       }
       if (flashTimer.current) clearTimeout(flashTimer.current);
       void terminateOcr();
+      terminateNer();
     };
   }, []);
 
@@ -236,6 +241,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
     setMatches([]);
     setScanDone(false);
     setDetectionNotice(null);
+    setNerWarning(null);
     setCurrentPage(0);
     setFitMode(true);
     setCleanPreview(false);
@@ -349,9 +355,8 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
     }
 
     setActionError(null);
+    setNerWarning(null);
     setScanning(true);
-    setScanDone(false);
-    setMatches([]);
     const allFound: PiiMatch[] = [];
     const detectCategories: PiiCategory[] = [
       ...activeCats,
@@ -359,6 +364,23 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
     ];
     const total = pdf.pageCount;
     const stats: HeuristicStats = { dictNameHits: 0, shapeNameHits: 0, addressHits: 0, shapeSequences: 0 };
+    let skippedNer = 0;
+    const skippedPages = new Set<number>();
+
+    const addNer = async (index: PageTextIndex, pageIndex: number, pageFound: PiiMatch[]) => {
+      if (!useNer || !detectCategories.includes('name') || !index.text.trim()) return;
+      const result = await detectPeopleLocal(index.text);
+      skippedNer += result.skipped;
+      if (result.skipped) skippedPages.add(pageIndex + 1);
+      for (const span of result.spans) {
+        const candidateBoxes = rectsForRange(index, span.start, span.end);
+        if (!candidateBoxes.length) continue;
+        const duplicate = pageFound.some((p) => p.category === 'name' &&
+          p.text.toLowerCase() === span.text.toLowerCase() &&
+          p.boxes.some((pb) => candidateBoxes.some((b) => coverageRatio(b, pb) > 0.5)));
+        if (!duplicate) pageFound.push({ id: uid('pii'), pageIndex, category: 'name', text: span.text, boxes: candidateBoxes, selected: true });
+      }
+    };
 
     try {
       for (let i = 0; i < total; i++) {
@@ -398,6 +420,8 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
             });
           }
         }
+
+        await addNer(textIndex, i, pageFound);
 
         const charCount = textIndex.text.replace(/\s/g, '').length;
         const shouldOcr =
@@ -451,6 +475,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
               }
             }
           }
+          await addNer(ocrIndex, i, pageFound);
         }
 
         const pageBoxes = boxes.filter((b) => b.pageIndex === i);
@@ -464,6 +489,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
 
       setMatches(allFound);
       setScanDone(true);
+      if (skippedNer) setNerWarning(`El NER no pudo localizar con seguridad ${skippedNer} fragmento(s) en las páginas ${[...skippedPages].join(', ')}. Revísalas manualmente; las heurísticas sí se ejecutaron.`);
 
       // Aviso de confianza baja: nombres que solo encajan por forma o direcciones que no
       // proceden de un tipo de vía reconocido.
@@ -774,6 +800,21 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
               subtitle="Selecciona qué localizar en todo el documento"
             />
 
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
+              <Checkbox
+                checked={useNer}
+                disabled={scanning}
+                onChange={(e) => setUseNer(e.target.checked)}
+                label="PRO · NER local para nombres"
+              />
+              <p className="mt-1 text-[11px] leading-snug text-slate-600">
+                Modelo multilingüe ONNX cuantizado, ejecutado en tu navegador. Complementa las reglas
+                para nombres, también sobre OCR; no detecta direcciones. Requiere instalar los pesos
+                locales antes de generar la aplicación. Puede ser lento y cometer errores: revisa siempre.
+              </p>
+            </div>
+            {nerWarning && <Alert tone="warning" onClose={() => setNerWarning(null)}>{nerWarning}</Alert>}
+
             <div className="flex flex-wrap gap-1.5">
               {AUTO_CATEGORIES.map((c) => (
                 <button
@@ -794,7 +835,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
               ))}
             </div>
             <p className="text-[11px] leading-snug text-slate-500">
-              Nombres y direcciones se localizan con diccionarios y reglas locales: revisa siempre las
+              Los nombres y direcciones también se localizan con reglas locales: revisa siempre las
               propuestas antes de censurar.
             </p>
 

@@ -2,7 +2,7 @@
 
 Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs y añadir, eliminar, rotar, duplicar o reordenar páginas** directamente en tu navegador.
 
-> **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js + pdf-lib + OCR WASM local). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni llamadas a CDNs externos. Una vez cargada la página puedes incluso desconectar la red y seguir trabajando.
+> **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js + pdf-lib + OCR WASM local). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni llamadas a CDNs externos. Para trabajar sin conexión, sirve todos los recursos desde un servidor local; no se necesita ninguna conexión externa durante el uso.
 
 ---
 
@@ -111,6 +111,42 @@ Abre **<http://localhost:5173>** en tu navegador.
 
 > `npm install` ejecuta automáticamente `scripts/setup-ocr.mjs` (`postinstall`), que copia el worker, el núcleo WASM y el modelo de español a `public/ocr/` (carpeta ignorada en Git, ~22 MB en disco) para que el OCR funcione sin conexión. Si borras esa carpeta, regenérala con `npm run setup:ocr`.
 
+### PRO: NER local opcional para nombres
+
+El interruptor **«PRO · NER local para nombres»** complementa las heurísticas con
+[DistilBERT NER multilingüe de Davlan](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl),
+convertido a ONNX cuantizado por [Xenova](https://huggingface.co/Xenova/distilbert-base-multilingual-cased-ner-hrl)
+(revisión `c2a4dbf593c57f47004c5bc2d3770d311aee9c43`, licencia del modelo original AFL-3.0).
+Incluye español y se ejecuta en un Web Worker mediante WASM, sobre el texto del PDF y el OCR
+si está activado. Solo aporta propuestas de **personas**; las direcciones y los demás tipos
+siguen usando las reglas habituales. El modelo fue entrenado con noticias, no con todo tipo de
+PDFs: puede omitir nombres o proponer datos incorrectos. Revisa visualmente todo el documento.
+
+Los pesos (~135 MB) **no están en Git**. Para incorporarlos a tu instalación, ejecuta una vez,
+con conexión y antes de construir la aplicación:
+
+```bash
+npm install
+npm run download:ner  # descarga pública de Hugging Face y comprueba el SHA-256 del ONNX
+npm run build
+npm run preview
+```
+
+El comando de descarga no envía PDFs ni texto del usuario. Si no tienes acceso a Hugging Face,
+puedes copiar desde otra máquina los archivos de esa revisión a
+`public/ner/models/pdfmaster-ner/`: `config.json`, `tokenizer.json`, `tokenizer_config.json`,
+`special_tokens_map.json` y `onnx/model_quantized.onnx`. Los binarios de ejecución se copian a
+`public/ner/wasm/` con `npm install` o `npm run setup:ner`. Vuelve a ejecutar `npm run build`
+tras añadir los pesos para incluirlos en `dist/`. El NER está desactivado por defecto; si se activa
+sin recursos, el análisis informa del error y conserva las coincidencias anteriores.
+
+Durante el uso, el modelo y el motor solo se cargan desde el servidor de la propia aplicación:
+no hay CDN ni descarga automática de modelos. Para garantizar uso sin conexión, sirve `dist/`
+**localmente** con todos los recursos; simplemente abrir una web remota y desconectar después
+no garantiza que el navegador haya guardado los recursos cargados bajo demanda. El análisis puede
+ser lento y consumir memoria. Si algún fragmento no se puede alinear con seguridad, se avisa y
+se omite del NER; hay que revisarlo manualmente. Ningún detector sustituye la revisión humana.
+
 ### Versión de producción (recomendada para uso habitual)
 
 ```bash
@@ -127,7 +163,7 @@ python3 -m http.server 8080 --directory dist
 # abre http://localhost:8080
 ```
 
-> **Importante:** sirve la aplicación por `http://localhost` en lugar de abrir `dist/index.html` con doble clic (`file://`), ya que los navegadores bloquean los *Web Workers* (PDF.js y OCR) bajo `file://` por seguridad. Una vez cargada en tu navegador, puedes desconectar internet: toda la edición seguirá funcionando localmente.
+> **Importante:** sirve la aplicación por `http://localhost` en lugar de abrir `dist/index.html` con doble clic (`file://`), ya que los navegadores bloquean los *Web Workers* (PDF.js y OCR) bajo `file://` por seguridad. Si sirves `dist/` desde tu propio equipo, toda la edición puede funcionar sin conexión externa.
 
 ---
 
