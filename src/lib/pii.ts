@@ -192,6 +192,16 @@ const TITLE_TITLES = 'sr|sra|srta|srta|d|dr|dra|dña|dna|don|doña|dona|prof|lic
 /** Palabra con inicial mayúscula, admitiendo también documentos escritos en mayúsculas. */
 const NAME_WORD = String.raw`[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑa-záéíóúüñ]+(?:['’\-][A-ZÁÉÍÓÚÜÑa-záéíóúüñ]+)*`;
 const NAME_PARTICLE = String.raw`(?:de|del|la|las|los|y|san|santa|da|do|dos|das|van|von|di|le)`;
+/**
+ * Partículas que pueden unir palabras de un mismo nombre. Se excluye la «y»: une
+ * personas distintas o cabeceras («Anabel y Banana», «Datos y Cifras»), no un nombre.
+ */
+const NAME_JOINER = String.raw`(?:de|del|la|las|los|san|santa|da|do|dos|das|van|von|di|le)`;
+/**
+ * Separación entre las palabras de un nombre. Se permiten como máximo tres espacios
+ * para no unir columnas distintas de una firma («Antonio Rivera … Lucía Márquez»).
+ */
+const NAME_SEP = String.raw`[ \t\u00a0]{1,3}`;
 
 /** Ignora palabras que parecen nombre pero son lugares conocidos u otras entidades. */
 const NOT_PERSON_PLACES = new Set<string>([
@@ -211,11 +221,72 @@ const NOT_PERSON_PLACES = new Set<string>([
   'google', 'apple', 'microsoft', 'amazon', 'telefonica', 'movistar', 'vodafone',
   'orange', 'endesa', 'iberdrola', 'santander', 'bbva', 'caixabank', 'repsol',
   'inditex', 'mercadona', 'carrefour', 'elcorte', 'corte', 'ingles', 'decathlon',
+  'betis', 'balompie',
 ]);
 
 const ROMAN_NUMERALS = new Set([
   'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv',
 ]);
+
+/**
+ * Palabras de estructura documental: encabezados, cargos, importes y campos de formulario.
+ * Van en mayúscula muy a menudo («DATOS PERSONALES», «Secretaría General») y son la
+ * principal fuente de falsos positivos de la heurística de nombres.
+ */
+const DOC_WORDS = new Set<string>(
+  `datos personales general secretaria secretario servicio servicios unidad unidades area areas
+  gestion tributaria tributario tributarias tributarios jefatura gerencia departamento departamentos
+  direccion subdireccion oficina oficinas anexo anexos apendice indice capitulo apartado seccion
+  secciones epigrafe tabla tablas figura figuras grafico graficos imagen imagenes fotografia
+  fotografias resumen introduccion conclusion conclusiones bibliografia observaciones instrucciones
+  informacion documentacion proteccion privacidad seguridad confidencialidad condiciones
+  estipulaciones estipulacion clausula clausulas primera primer segundo segunda tercero tercera
+  cuarto cuarta quinto quinta sexto sexta septimo septima octavo octava noveno novena decimo decima
+  undecimo undecima duodecimo duodecima parte partes demandante demandada demandado denunciante
+  denunciado expediente procedimiento recurso recursos alzada resolucion resoluciones providencia
+  auto sentencia demanda informe informes memoria presupuesto propuesta oferta entrega albaran
+  pedido liquidacion retribucion salario salarios convenio estatutos reglamento normativa decreto
+  circular aviso comunicacion carta localidad provincia municipio firma sello cargo entidad
+  entidades organismo organismos consejo consejos delegacion subdelegacion administracion tributos
+  tesoreria catastro propiedad mercantil civil penal laboral constitucional europeo europea
+  espanol espanola andaluz andaluza autonomo autonoma central nacional regional provincial
+  municipal local urbana industrial comercial tecnico tecnica superior adjunto adjunta jefe jefa
+  coordinador coordinadora presidente presidenta vicepresidente vocal tesorero tesorera interventor
+  letrado letrada magistrado magistrada juez jueza fiscal procurador procuradora graduado graduada
+  diplomado diplomada licenciado licenciada ingeniero ingeniera arquitecto arquitecta economista
+  psicologo psicologa auxiliar celador conserje operario oficial aprendiz becario becaria
+  voluntario voluntaria titular arrendador arrendadora arrendatario arrendataria comprador
+  compradora vendedor vendedora prestamo hipoteca nomina nominas retribuciones deducciones
+  cotizacion cotizaciones contingencias irpf desempleo formacion horas dias dia meses ejercicio
+  periodo plazo vencimiento importe subtotal cuota cuotas interes intereses comision comisiones
+  gastos abono saldo referencia concepto descripcion observacion nota notas apellidos denominacion
+  domicilio telefono movil correo web pagina real roja`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+/** Cabeceras de organismos, empresas y servicios: si preceden a la secuencia, no es una persona. */
+const ORG_HEADS = new Set<string>(
+  `centro hospital clinica ambulatorio residencia colegio instituto universidad escuela facultad
+  departamento ministerio consejeria conselleria secretaria direccion subdireccion gerencia jefatura
+  area servicio unidad seccion negociado oficina registro boletin juzgado tribunal audiencia fiscalia
+  notaria ayuntamiento diputacion gobierno junta consejo comunidad mancomunidad consorcio fundacion
+  asociacion federacion confederacion patronato sindicato partido iglesia parroquia hermandad
+  cofradia club grupo banco caja cooperativa mutua aseguradora compania sociedad empresa mercantil
+  agencia administracion tesoreria catastro biblioteca museo teatro estadio polideportivo
+  instalaciones construcciones reformas promociones inversiones servicios suministros transportes
+  distribuciones ingenieria consultoria consultores asesoria gestoria logistica energia
+  telecomunicaciones taller almacenes comercial`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+/**
+ * Sufijos societarios que, justo después de la secuencia, la convierten en una empresa
+ * («García S.L.», «Pérez y Asociados S.A.»).
+ */
+const ORG_TAIL_RE =
+  /^[ \t]*,?[ \t]*(?:S\.?[ \t]?L\.?(?:U\.?)?|S\.?[ \t]?A\.?(?:U\.?)?|S\.?[ \t]?C\.?(?:C\.?L\.?)?|S\.?[ \t]?Coop\.?|C\.?[ \t]?B\.?|A\.?[ \t]?I\.?[ \t]?E\.?|SLNE|SCP)(?![a-záéíóúüñ])/i;
 
 function normalizeWord(word: string): string {
   return word
@@ -254,22 +325,38 @@ const ADDRESS_NAME_STOP = new Set(
 
 const ADDRESS_WORD = String.raw`[\p{L}\p{N}º][\p{L}\p{N}º'’./\-]*`;
 
-/** Piso, puerta, escalera… que pueden ir entre la vía y el código postal. */
-const ADDRESS_UNIT = String.raw`\d{1,3}\s*[º°oª]\s*[A-Za-z]?|bajo|baja|alto|entresuelo|principal|piso|puerta|escalera|bloque|portal|izq(?:uierda)?|der(?:echa)?|ático|atico|sotano|sótano|\d{1,4}|[A-Da-d]`;
+/** Separación entre palabras de una misma línea: nunca un salto de línea. */
+const INLINE_SEP = String.raw`[ \t\u00a0]+`;
 
-/** Una línea o frase con «Calle …», «Avda. …», «C/ …», etc. */
+/** Piso, puerta, escalera… que pueden ir entre la vía y el código postal. */
+const ADDRESS_UNIT = String.raw`\d{1,3}\s*[º°oª][ \t\u00a0]*[A-Za-z]?|bajo|baja|alto|entresuelo|principal|piso|puerta|escalera|bloque|portal|izq(?:uierda)?|der(?:echa)?|ático|atico|sotano|sótano|\d{1,4}|[A-Da-d]`;
+
+/**
+ * Una línea con «Calle …», «Avda. …», «C/ …», etc.
+ * Se limita a una sola línea (sin `\s`, que cruzaría párrafos) y a pocas palabras
+ * para no arrastrar el texto siguiente.
+ */
 const ADDRESS_LINE_RE = new RegExp(
-  String.raw`(?<![\p{L}\p{N}])(?:${ADDRESS_TYPE_ALT})\.?\s+(?:[Dd]e(?:l)?\s+|[Ll][Aa]s?\s+|[Ll]os\s+|[Ee][Ll]\s+){0,2}(?:${ADDRESS_WORD}(?:\s+${ADDRESS_WORD}){0,7})(?:\s*,?\s*(?:(?:${ADDRESS_UNIT})\s*[,./\-]?\s*){0,6}\b\d{5}\b(?:\s+${ADDRESS_WORD})?)?`,
+  String.raw`(?<![\p{L}\p{N}])(?:${ADDRESS_TYPE_ALT})\.?${INLINE_SEP}(?:[Dd]e(?:l)?${INLINE_SEP}|[Ll][Aa]s?${INLINE_SEP}|[Ll]os${INLINE_SEP}|[Ee][Ll]${INLINE_SEP}){0,2}(?:${ADDRESS_WORD}(?:${INLINE_SEP}${ADDRESS_WORD}){0,5})(?:[ \t\u00a0]*,?[ \t\u00a0]*(?:(?:${ADDRESS_UNIT})[ \t\u00a0]*[,./\-]?[ \t\u00a0]*){0,6}\b\d{5}\b(?:${INLINE_SEP}${ADDRESS_WORD})?)?`,
   'giu',
 );
 
+/**
+ * Tipos de vía que, sin número ni código postal, son solo el nombre de un edificio
+ * o una urbanización («Edificio Los Álamos», «Urbanización Las Palmeras»).
+ */
+const BUILDING_ONLY_TYPES = new Set([
+  'edificio', 'portal', 'conjunto', 'residencial', 'grupo', 'apartado', 'apdo',
+  'correos', 'parcela', 'poligono', 'pol', 'urbanizacion', 'urb', 'barrio', 'bo',
+]);
+
 /** Códigos postales españoles (5 dígitos, 01–52) precedidos de C.P., CP o «código postal». */
 const POSTCODE_RE =
-  /(?:\bC\.?\s?P\.?|\bCP\b|c[oó]digo\s+postal)\s*[:.]?\s*(\d{5})(?:[,\s\-]+([A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*){0,3}))?/g;
+  /(?:\bC\.?[ \t]?P\.?|\bCP\b|c[oó]digo[ \t]+postal)[ \t]*[:.]?[ \t]*(\d{5})(?:[,\-][ \t]*|[ \t]+([A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*(?:[ \t]+[A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*){0,3}))?/g;
 
 /** Bloques de firma y líneas «Lugar y fecha» típicos de documentos oficiales. */
 const PLACE_DATE_RE =
-  /\b(?:en|a)\s+([A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*(?:\s+(?:de|del|la|las|los)\s+[A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*){0,3})\s*,?\s*a\s+(\d{1,2})\s+de\s+([a-záéíóúüñ]+)\s+de(?:l)?\s+(\d{4})\b/gi;
+  /\b(?:en|a)[ \t]+([A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*(?:[ \t]+(?:de|del|la|las|los)[ \t]+[A-ZÁÉÍÓÚÜÑ][\wáéíóúüñÁÉÍÓÚÜÑ'’.\-]*){0,3})[ \t]*,?[ \t]*a[ \t]+(\d{1,2})[ \t]+de[ \t]+([a-záéíóúüñ]+)[ \t]+de(?:l)?[ \t]+(\d{4})\b/gi;
 
 /**
  * Carácter previo permitido antes de un nombre: inicio, salto de línea, espacio o
@@ -311,13 +398,48 @@ function isValidSingleName(word: string): boolean {
   if (!isCapitalizedName(word)) return false;
   const n = normalizeWord(word);
   if (n.length < 3) return false;
-  if (NAME_STOPWORDS.has(n) || NOT_PERSON_PLACES.has(n)) return false;
-  if (ADDRESS_TYPE_SET.has(n)) return false;
+  if (isNonPersonWord(word)) return false;
+  if (NOT_PERSON_PLACES.has(n)) return false;
   if (!(GIVEN_NAMES.has(n) || SURNAMES.has(n))) return false;
   const letters = word.replace(/[^\p{L}]/gu, '');
   if (letters.length > 1 && letters === letters.toUpperCase() && letters.length < 3) return false;
   // Mejor exigir ≥ 4 letras en nombres sueltos: «Ana» o «Gómez» generan demasiados falsos positivos.
   return letters.length >= 4;
+}
+
+/** Palabra que nunca forma parte del nombre de una persona (encabezados, cargos, vías…). */
+function isNonPersonWord(word: string): boolean {
+  const n = normalizeWord(word);
+  return (
+    NAME_STOPWORDS.has(n) ||
+    DOC_WORDS.has(n) ||
+    ORG_HEADS.has(n) ||
+    ADDRESS_TYPE_SET.has(n) ||
+    ROMAN_NUMERALS.has(n)
+  );
+}
+
+/**
+ * Palabras de estructura (encabezados de sección, cargos y nombres de campos) que no
+ * pueden formar parte de un nombre. Es una lista más estricta que `isNonPersonWord`:
+ * no incluye palabras frecuentes que también son apellidos («Fuente», «Rosa»), porque
+ * al final de la secuencia sí pueden ser un apellido real («Ana de la Fuente»).
+ */
+function isStructuralWord(word: string): boolean {
+  const n = normalizeWord(word);
+  return DOC_WORDS.has(n) || ORG_HEADS.has(n) || ROMAN_NUMERALS.has(n) || ADDRESS_TYPE_SET.has(n);
+}
+
+/**
+ * Recorta los extremos de la secuencia que en realidad son encabezados o etiquetas
+ * («Datos María Personales» → «María», «María García Datos» → «María García»).
+ */
+function trimToPersonWords(words: string[]): string[] {
+  let start = 0;
+  let end = words.length;
+  while (start < end && isNonPersonWord(words[start])) start++;
+  while (end > start && isStructuralWord(words[end - 1])) end--;
+  return words.slice(start, end);
 }
 
 function stripParticles(words: string[]): string[] {
@@ -333,29 +455,69 @@ function isDictName(words: string[]): boolean {
   });
 }
 
+/**
+ * ¿La secuencia (ya recortada) tiene forma de nombre de persona? Comprueba la forma y
+ * descarta encabezados, cargos, lugares y palabras con dígitos.
+ */
 function looksLikePersonName(words: string[]): boolean {
-  if (words.length < 2 || words.length > 4) return false;
-  if (!words.every(isCapitalizedName)) return false;
+  const trimmed = trimToPersonWords(words);
+  const contentWords = stripParticles(trimmed);
+  if (contentWords.length < 2 || contentWords.length > 4) return false;
+  // Las partículas («de», «del», «la») van en minúscula: solo se exige mayúscula inicial
+  // en las palabras con contenido («Juan de Dios Molina», «María del Pino»).
+  if (!contentWords.every(isCapitalizedName)) return false;
 
-  const normWords = words.map(normalizeWord);
-  for (const w of normWords) {
-    if (NAME_STOPWORDS.has(w)) return false;
-    if (NOT_PERSON_PLACES.has(w)) return false;
-    if (ROMAN_NUMERALS.has(w)) return false;
+  for (const w of contentWords) {
+    const n = normalizeWord(w);
+    if (isStructuralWord(w)) return false;
+    if (NOT_PERSON_PLACES.has(n)) return false;
     if (/\d/.test(w)) return false;
   }
   // Evitar «DNI 12345678Z» o siglas tipo «PDF» / «IVA», pero aceptar documentos en mayúsculas
   // cuando las palabras están en el diccionario («JOSÉ ÁLVAREZ») o son nombres largos.
-  const contentWords = stripParticles(words);
-  if (contentWords.length === 0) return false;
   const allCaps = contentWords.every((w) => w === w.toUpperCase());
-  if (allCaps && !isDictName(words) && contentWords.some((w) => normalizeWord(w).length < 4)) {
+  if (allCaps && !isDictName(trimmed) && contentWords.some((w) => normalizeWord(w).length < 4)) {
     return false;
   }
-  // Debe haber al menos una palabra no presente en el diccionario de vías
-  if (contentWords.every((w) => ADDRESS_TYPE_SET.has(normalizeWord(w)))) return false;
-
   return true;
+}
+
+/**
+ * ¿La secuencia viene precedida en la misma línea por una cabecera de organismo o empresa
+ * («Centro de Salud …», «Instalaciones …»)? Entonces es una entidad, no una persona.
+ */
+function precededByOrgHead(text: string, start: number): boolean {
+  const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+  const before = text.slice(lineStart, start);
+  const tokens = before
+    .split(/[ \t\u00a0]+/)
+    .map((t) => normalizeWord(t.replace(/[.,;:()«»"“”]/g, '')))
+    .filter(Boolean);
+  if (tokens.length === 0) return false;
+
+  // Mira hasta tres palabras atrás: «Centro de Salud …», «Instituto de la Mujer …».
+  // Solo se salta preposiciones y artículos; cualquier otra palabra corta la búsqueda.
+  for (let i = tokens.length - 1, hops = 0; i >= 0 && hops < 3; i--, hops++) {
+    if (ORG_HEADS.has(tokens[i])) return true;
+    if (hops > 0 && !/^(?:de|del|la|las|los|el|y|e)$/.test(tokens[i])) break;
+  }
+  return false;
+}
+
+/** Nº de palabras con contenido que están en el diccionario de nombres o apellidos. */
+function dictWordCount(words: string[]): number {
+  return stripParticles(words).filter((w) => {
+    const n = normalizeWord(w);
+    return n.length > 2 && (GIVEN_NAMES.has(n) || SURNAMES.has(n));
+  }).length;
+}
+
+/** Nº de veces que la secuencia aparece en la página (señal fuerte de nombre propio). */
+function countNameOccurrences(text: string, words: string[]): number {
+  if (words.length === 0) return 0;
+  const pattern = words.map((w) => escapeRegExp(w)).join('[ \\t\\u00a0]{1,3}');
+  const re = new RegExp(pattern, 'gi');
+  return (text.match(re) ?? []).length;
 }
 
 /** Contadores de validación cruzada de una pasada de detección. */
@@ -425,8 +587,10 @@ export function detectPersonNamesInText(
   };
 
   // 1) Etiquetas de contexto: «Titular:», «Firmado por», «Nombre y apellidos»…
+  //    La etiqueta y el nombre deben estar en la misma línea: antes se colaba el primer
+  //    encabezado del párrafo siguiente («… del arrendatario.\n\nQUINTA…»).
   const labelRe = new RegExp(
-    String.raw`(?:\b(?:nombre(?:\s+y\s+apellidos)?|\bfirmad[oa]\s+por|\ba\s+favor\s+de|\btitular(?:es)?|\binteresad[oa]|\bsolicitante|\bbeneficiari[oa]|\barrendatari[oa]|\bpropietari[oa]|\bemplead[oa]|\btrabajador(?:a)?|\bautor(?:a)?|\brepresentante(?:\s+legal)?|\bapoderad[oa]|\bresponsable|\bcontacto|\bnotificaciones\s+a|\bdestinatari[oa]|\bremitente|\bdeudor(?:a)?|\bavalista|\btestigo|\btutor(?:a)?|\bcónyuge|\bconyuge|\bpadre|\bmadre|\bsr\.?|\bsra\.?|\bsrta\.?|\bd\.|\bdña\.?|\bdon|\bdoña|\bdr\.?|\bdra\.?)\s*[:.\-]?\s*)`,
+    String.raw`(?:\b(?:nombre(?:[ \t]+y[ \t]+apellidos)?|\bfirmad[oa][ \t]+por|\ba[ \t]+favor[ \t]+de|\btitular(?:es)?|\binteresad[oa]|\bsolicitante|\bbeneficiari[oa]|\barrendatari[oa]|\bpropietari[oa]|\bemplead[oa]|\btrabajador(?:a)?|\bautor(?:a)?|\brepresentante(?:[ \t]+legal)?|\bapoderad[oa]|\bresponsable|\bcontacto|\bnotificaciones[ \t]+a|\bdestinatari[oa]|\bremitente|\bdeudor(?:a)?|\bavalista|\btestigo|\btutor(?:a)?|\bcónyuge|\bconyuge|\bpadre|\bmadre|\bsr\.?|\bsra\.?|\bsrta\.?|\bd\.|\bdña\.?|\bdon|\bdoña|\bdr\.?|\bdra\.?)[ \t]*[:.\-]?[ \t]*)`,
     'gi',
   );
   let m: RegExpExecArray | null;
@@ -437,27 +601,31 @@ export function detectPersonNamesInText(
     const limit = Math.min(lineEnd === -1 ? text.length : lineEnd, labelEnd + 80);
     const snippet = text.slice(labelEnd, limit);
     const nameMatch = snippet.match(
-      new RegExp(String.raw`^(${NAME_WORD}(?:\s+(?:${NAME_PARTICLE}\s+)?${NAME_WORD}){0,4})`),
+      new RegExp(
+        String.raw`^(${NAME_WORD}(?:${NAME_SEP}(?:${NAME_JOINER}${NAME_SEP}){0,2}${NAME_WORD}){0,4})`,
+      ),
     );
     if (!nameMatch) continue;
-    const words = dropLeadingTitles(nameMatch[1].split(/\s+/).filter(Boolean));
+    const rawWords = nameMatch[1].split(/[ \t\u00a0]+/).filter(Boolean);
+    const words = trimToPersonWords(dropLeadingTitles(rawWords));
+    if (words.length === 0) continue;
     const contentWords = stripParticles(words);
     if (contentWords.length < 1) continue;
     // Tras una etiqueta explícita basta con una palabra del diccionario («Titular: Marta»).
     const valid =
       contentWords.length >= 2
         ? looksLikePersonName(words)
-        : contentWords.length === 1 &&
-          looksLikePersonName(words) === false &&
-          isValidSingleName(contentWords[0]);
+        : isValidSingleName(contentWords[0]);
     if (!valid) continue;
-    const offset = nameMatch[1].indexOf(words[0]);
-    push(labelEnd + Math.max(0, offset), labelEnd + nameMatch[1].length);
+    const from = nameMatch[1].indexOf(words[0]);
+    const lastWord = words[words.length - 1];
+    const to = nameMatch[1].lastIndexOf(lastWord) + lastWord.length;
+    push(labelEnd + Math.max(0, from), labelEnd + to);
   }
 
-  // 2) Secuencias capitalizadas con diccionario o de 2–3 palabras que parecen nombre
+  // 2) Secuencias capitalizadas con diccionario (o repetidas en la página) y forma de nombre
   const seqRe = new RegExp(
-    String.raw`${NAME_WORD}(?:[ \t\u00a0]+(?:${NAME_PARTICLE}[ \t\u00a0]+)?${NAME_WORD}){1,3}`,
+    String.raw`${NAME_WORD}(?:${NAME_SEP}(?:${NAME_JOINER}${NAME_SEP}){0,2}${NAME_WORD}){1,3}`,
     'g',
   );
   seqRe.lastIndex = 0;
@@ -466,28 +634,60 @@ export function detectPersonNamesInText(
     const start = m.index;
     const end = start + raw.length;
     if (!isNameBoundary(text, start)) {
-      // Permitir que la secuencia venga precedida de espacio, pero el regex ya lo evita
-      if (!/[a-záéíóúüñ\d]$/i.test(text[start - 1] ?? '')) continue;
+      seqRe.lastIndex = start + 1;
       continue;
     }
     const allWords = raw.split(/[ \t\u00a0]+/).filter(Boolean);
-    const words = dropLeadingTitles(allWords);
-    // Desplazar el inicio para no incluir el tratamiento («Don », «Dra. »)
+    const words = trimToPersonWords(dropLeadingTitles(allWords));
+    if (words.length === 0) {
+      seqRe.lastIndex = start + 1;
+      continue;
+    }
+    // Desplazar el inicio para no incluir el tratamiento ni las etiquetas recortadas
     const skipped = raw.indexOf(words[0]);
     const nameStart = start + (skipped >= 0 ? skipped : 0);
+    const lastWord = words[words.length - 1];
+    const lastIdx = raw.lastIndexOf(lastWord);
+    const nameEnd = start + lastIdx + lastWord.length;
+
     if (!looksLikePersonName(words)) {
       if (stats && words.length === 2 && words.every(isCapitalizedName)) stats.shapeSequences++;
       // Reintentar desde la siguiente palabra para no perder nombres tras un título o conector
       seqRe.lastIndex = start + 1;
       continue;
     }
-    if (!isDictName(words)) {
-      // Sin diccionario solo valen nombres cortos (2–3 palabras) y con forma clara de nombre.
-      const contentWords = stripParticles(words);
-      if (contentWords.length < 2 || contentWords.length > 3) continue;
-      if (stats) stats.shapeSequences++;
+
+    // «San Sebastián», «Puerto de Santa María»: nombres de santos y lugares, no de personas.
+    if (words.some((w) => /^(?:san|santa|santo|sant)$/.test(normalizeWord(w)))) {
+      seqRe.lastIndex = start + 1;
+      continue;
     }
-    push(nameStart, end);
+
+    // «Santiago de Compostela», «Cruz de Tenerife»: con partículas («de», «del») hace falta
+    // más de un apellido/nombre conocido; si no, casi siempre es un topónimo.
+    if (
+      words.some((w) => /^(?:de|del)$/.test(normalizeWord(w))) &&
+      dictWordCount(words) < 2
+    ) {
+      seqRe.lastIndex = start + 1;
+      continue;
+    }
+
+    // Señales negativas: entidad con sufijo societario o cabecera de organismo/empresa.
+    if (ORG_TAIL_RE.test(text.slice(nameEnd, nameEnd + 8)) || precededByOrgHead(text, nameStart)) {
+      seqRe.lastIndex = start + 1;
+      continue;
+    }
+
+    // Sin respaldo del diccionario solo aceptamos el nombre si se repite en la página
+    // (los documentos repiten el nombre del titular, del firmante, etc.).
+    if (!isDictName(words) && countNameOccurrences(text, words) < 2) {
+      if (stats) stats.shapeSequences++;
+      seqRe.lastIndex = start + 1;
+      continue;
+    }
+
+    push(nameStart, nameEnd);
   }
 
   return results;
@@ -503,7 +703,7 @@ export function detectPostalAddressesInText(
     let s = start;
     let e = end;
     while (s < e && /\s/.test(text[s])) s++;
-    while (e > s && /\s/.test(text[e - 1])) e--;
+    while (e > s && /[\s,;:.\-]$/.test(text[e - 1])) e--;
     if (e - s < 4) return;
     if (results.some((r) => s < r.end && e > r.start)) return;
     results.push({ start: s, end: e });
@@ -516,7 +716,7 @@ export function detectPostalAddressesInText(
   while ((m = ADDRESS_LINE_RE.exec(text)) !== null) {
     const raw = m[0];
     // Recortar palabras de cierre que en realidad son etiquetas
-    const words = raw.split(/\s+/);
+    const words = raw.split(/[ \t\u00a0]+/).filter(Boolean);
     const kept: string[] = [];
     for (const w of words) {
       if (kept.length >= 1 && ADDRESS_NAME_STOP.has(normalizeWord(w))) break;
@@ -534,8 +734,16 @@ export function detectPostalAddressesInText(
     // En texto en minúsculas exigimos que el nombre de la vía empiece en mayúscula
     // (evita «la calle está sucia» sin descartar documentos escritos en mayúsculas).
     if (!/[A-ZÁÉÍÓÚÜÑ]/.test(content)) continue;
-    // Evitar «calle» usada como palabra suelta o «Plaza Mayor» como lugar histórico no postal
-    push(m.index, m.index + kept.join(' ').length);
+
+    const firstWord = normalizeWord(kept[0].replace(/[.:]/g, ''));
+    const hasNumber = /\d/.test(raw);
+    // «Edificio Los Álamos» o «Urbanización Las Palmeras» no son una dirección postal
+    // completa: exigen número, piso o código postal para considerarse datos personales.
+    if (!hasNumber && BUILDING_ONLY_TYPES.has(firstWord)) continue;
+
+    const lastKept = kept[kept.length - 1];
+    const lastIdx = raw.lastIndexOf(lastKept);
+    push(m.index, m.index + lastIdx + lastKept.length);
   }
 
   // 2) Códigos postales con localidad
