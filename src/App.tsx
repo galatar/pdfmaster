@@ -198,7 +198,11 @@ function AppShell() {
         {/* Contenido principal: las tres herramientas permanecen montadas para no perder el trabajo al cambiar */}
         <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6 lg:p-8">
           <div data-tool="anonymize" className={activeTool === 'anonymize' ? 'block' : 'hidden'}>
-            <AnonymizeTool onSendTo={handleSendTo} incoming={incoming.anonymize} />
+            <AnonymizeTool
+              onSendTo={handleSendTo}
+              incoming={incoming.anonymize}
+              isActive={activeTool === 'anonymize'}
+            />
           </div>
           <div data-tool="merge" className={activeTool === 'merge' ? 'block' : 'hidden'}>
             <MergeTool onSendTo={handleSendTo} incoming={incoming.merge} />

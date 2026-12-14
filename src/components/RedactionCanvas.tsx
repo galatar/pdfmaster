@@ -31,6 +31,11 @@ export interface RedactionCanvasProps {
   cleanPreview: boolean;
   showLabels: boolean;
   onViewportSize?: (w: number, h: number) => void;
+  /**
+   * La herramienta sigue montada aunque su pestaña esté oculta. Sin esta señal, `Supr` o las
+   * flechas pulsadas en otra herramienta borrarían o moverían la caja seleccionada aquí.
+   */
+  isActive?: boolean;
 }
 
 type DragState =
@@ -69,6 +74,7 @@ export function RedactionCanvas({
   cleanPreview,
   showLabels,
   onViewportSize,
+  isActive = true,
 }: RedactionCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -282,13 +288,18 @@ export function RedactionCanvas({
 
   // Atajos para la caja seleccionada en modo edición
   useEffect(() => {
-    if (mode !== 'edit' || !selectedBoxId) return;
+    if (!isActive || mode !== 'edit' || !selectedBoxId) return;
     const box = pageBoxes.find((b) => b.id === selectedBoxId);
     if (!box) return;
 
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      if (
+        t &&
+        (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         onDeleteBox(box.id);
@@ -308,7 +319,7 @@ export function RedactionCanvas({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, selectedBoxId, pageBoxes, dispW, dispH, onDeleteBox, onUpdateBox]);
+  }, [isActive, mode, selectedBoxId, pageBoxes, dispW, dispH, onDeleteBox, onUpdateBox]);
 
   const draftRect =
     drag?.kind === 'draw' && dispW > 0 && dispH > 0

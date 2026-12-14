@@ -109,7 +109,11 @@ function coverageRatio(inner: NormalizedRect, outer: NormalizedRect): number {
   return area > 0 ? inter / area : 0;
 }
 
-export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
+export function AnonymizeTool({
+  onSendTo,
+  incoming,
+  isActive = true,
+}: ToolSharedProps & { isActive?: boolean }) {
   const { loadFiles, loadBytes, loadingFile, lastError, clearError } = usePdfLoader();
 
   const [pdf, setPdf] = useState<LoadedPdf | null>(null);
@@ -1407,6 +1411,7 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
                 drawColor={drawColor}
                 cleanPreview={cleanPreview}
                 showLabels={showCensoredLabel}
+                isActive={isActive}
               />
             </div>
           </div>
