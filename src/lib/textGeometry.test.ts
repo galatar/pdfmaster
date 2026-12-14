@@ -62,8 +62,17 @@ describe('Cobertura geométrica de cajas OCR', () => {
       { nx: 0.1, ny: 0.2, nw: 0.1, nh: 0.02 },
       { nx: 0.202, ny: 0.2, nw: 0.1, nh: 0.02 },
       { nx: 0.1, ny: 0.5, nw: 0.1, nh: 0.02 },
-    ]);
+    ], { width: 1000, height: 1000 });
     expect(merged).toHaveLength(2);
+  });
+
+  it('mide en puntos: en una página vertical fusiona palabras cercanas de la misma línea', () => {
+    // A4 vertical: dos palabras de 12 pt de alto separadas 8 pt (menos de 0,8 × alto)
+    const page = { width: 595, height: 842 };
+    const word = (x: number, w: number) => ({ nx: x / page.width, ny: 400 / page.height, nw: w / page.width, nh: 12 / page.height });
+    expect(mergeNormalizedRects([word(100, 50), word(158, 60)], page)).toHaveLength(1);
+    // Y no fusiona si la separación supera ese umbral
+    expect(mergeNormalizedRects([word(100, 50), word(165, 60)], page)).toHaveLength(2);
   });
 
   it('fusiona de forma transitiva frases de varias palabras aunque la central tenga distinto minY', () => {
@@ -73,7 +82,7 @@ describe('Cobertura geométrica de cajas OCR', () => {
       { nx: 0.1, ny: 0.2, nw: 0.1, nh: 0.02 }, // Maria
       { nx: 0.205, ny: 0.2, nw: 0.08, nh: 0.022 }, // Jose (con descendente)
       { nx: 0.29, ny: 0.199, nw: 0.12, nh: 0.02 }, // Alvarez
-    ]);
+    ], { width: 1000, height: 1000 });
     expect(merged).toHaveLength(1);
     expect(merged[0].nx).toBeCloseTo(0.1, 3);
     expect(merged[0].nx + merged[0].nw).toBeCloseTo(0.41, 3);

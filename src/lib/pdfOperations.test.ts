@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PDFArray,
   PDFDocument,
   PDFDict,
   PDFHexString,
   PDFName,
-  PDFNumber,
   PDFString,
   StandardFonts,
   degrees,

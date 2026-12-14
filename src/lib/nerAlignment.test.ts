@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignPersonTokens, nerWindows, type NerToken } from './nerAlignment';
+import { NER_MIN_OVERLAP, alignPersonTokens, nerWindows, type NerToken } from './nerAlignment';
 
 function tok(word: string, entity: string, index: number): NerToken {
   return { word, entity, index, score: 0.9 };
@@ -32,6 +32,22 @@ describe('alineación conservadora del NER', () => {
       expect(windows[i].text.length).toBeLessThanOrEqual(200);
       if (i) expect(windows[i].start).toBeLessThan(windows[i - 1].start + windows[i - 1].text.length);
       expect(windows[i].text).not.toMatch(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
+    }
+  });
+
+  it('cualquier tramo de hasta el solape mínimo cabe entero en alguna ventana', () => {
+    const textos = [
+      'Palabra corriente '.repeat(40),
+      'x'.repeat(700), // sin espacios
+      'Supercalifragilisticoespialidoso '.repeat(25), // palabras largas
+      'a b '.repeat(200),
+    ];
+    for (const text of textos) {
+      const windows = nerWindows(text);
+      for (let i = 0; i + NER_MIN_OVERLAP <= text.length; i++) {
+        const cubierto = windows.some((w) => w.start <= i && i + NER_MIN_OVERLAP <= w.start + w.text.length);
+        expect(cubierto, `tramo en ${i} de un texto de ${text.length}`).toBe(true);
+      }
     }
   });
 });

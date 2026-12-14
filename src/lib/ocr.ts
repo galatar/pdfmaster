@@ -6,6 +6,12 @@ type TesseractWorker = import('tesseract.js').Worker;
 
 let workerPromise: Promise<TesseractWorker> | null = null;
 let availabilityPromise: Promise<boolean> | null = null;
+/**
+ * Destino del progreso de la página que se está leyendo. Tesseract fija su `logger` al crear
+ * el worker, una sola vez; por eso el logger llama a esta variable, que cada página cambia,
+ * y no a la función de la primera página (que informaría con su número de página).
+ */
+let currentStatus: ((label: string, progress: number) => void) | null = null;
 
 function ocrUrl(relative: string): string {
   return new URL(`ocr/${relative}`, document.baseURI).href;
@@ -29,10 +35,7 @@ export function checkOcrAvailability(): Promise<boolean> {
   return availabilityPromise;
 }
 
-function getWorker(
-  onStatus?: (label: string, progress: number) => void,
-  dpi = 200,
-): Promise<TesseractWorker> {
+function getWorker(): Promise<TesseractWorker> {
   if (!workerPromise) {
     workerPromise = (async () => {
       const { createWorker, OEM, PSM } = await import('tesseract.js');
@@ -44,15 +47,14 @@ function getWorker(
         gzip: true,
         workerBlobURL: false,
         logger: (m) => {
-          if (!onStatus) return;
+          if (!currentStatus) return;
           const label = STATUS_ES[m.status] ?? 'Procesando OCR';
-          onStatus(label, clamp(m.progress ?? 0, 0, 1));
+          currentStatus(label, clamp(m.progress ?? 0, 0, 1));
         },
       });
       await worker.setParameters({
         tessedit_pageseg_mode: PSM.AUTO,
         preserve_interword_spaces: '1',
-        user_defined_dpi: String(Math.round(dpi)),
       });
       return worker;
     })();
@@ -173,11 +175,18 @@ export async function ocrPageToTextIndex(
   } as Parameters<PDFPageProxy['render']>[0]).promise;
 
   const effectiveDpi = Math.round(scale * 72);
-  const worker = await getWorker(onStatus, effectiveDpi);
-  await worker.setParameters({ user_defined_dpi: String(effectiveDpi) });
-  const result = await worker.recognize(canvas, {}, { blocks: true, text: true });
-  canvas.width = 1;
-  canvas.height = 1;
+  currentStatus = onStatus ?? null;
+  let result: Awaited<ReturnType<TesseractWorker['recognize']>>;
+  try {
+    const worker = await getWorker();
+    // El DPI depende de cada página (las muy grandes se reducen): se fija en cada lectura.
+    await worker.setParameters({ user_defined_dpi: String(effectiveDpi) });
+    result = await worker.recognize(canvas, {}, { blocks: true, text: true });
+  } finally {
+    if (currentStatus === onStatus) currentStatus = null;
+    canvas.width = 1;
+    canvas.height = 1;
+  }
 
   return ocrBlocksToTextIndex(
     result.data.blocks ?? [],

@@ -359,11 +359,8 @@ const NAME_PARTICLES = new Set([
   'st',
 ]);
 
-const TITLE_TITLES = 'sr|sra|srta|srta|d|dr|dra|dña|dna|don|doña|dona|prof|lic';
-
 /** Palabra con inicial mayúscula, admitiendo también documentos escritos en mayúsculas. */
 const NAME_WORD = String.raw`[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑa-záéíóúüñ]+(?:['’\-][A-ZÁÉÍÓÚÜÑa-záéíóúüñ]+)*`;
-const NAME_PARTICLE = String.raw`(?:de|del|la|las|los|y|san|santa|da|do|dos|das|van|von|di|le)`;
 /**
  * Partículas que pueden unir palabras de un mismo nombre. Se excluye la «y»: une
  * personas distintas o cabeceras («Anabel y Banana», «Datos y Cifras»), no un nombre.
@@ -704,38 +701,13 @@ export interface HeuristicStats {
   shapeSequences: number;
 }
 
-function pushNameMatch(
-  matches: TextMatchSpan[],
-  claimed: Array<[number, number]>,
-  text: string,
-  category: PiiCategory,
-  start: number,
-  end: number,
-  stats: HeuristicStats,
-  dict: boolean,
-) {
-  let s = start;
-  let e = end;
-  while (s < e && /\s/.test(text[s])) s++;
-  while (e > s && /\s/.test(text[e - 1])) e--;
-  if (e - s < 3) return;
-  if (matches.some((m) => s < m.end && e > m.start)) return;
-  matches.push({ category, text: text.slice(s, e), start: s, end: e });
-  claimed.push([s, e]);
-  if (category === 'name') {
-    if (dict) stats.dictNameHits++;
-    else stats.shapeNameHits++;
-  }
-}
-
 /**
- * Detecta nombres de personas con diccionario + forma + contexto.
- * `contextual` activa las reglas que dependen de etiquetas («Titular:», «Firmado por»,
- * bloques de firma), pensadas para el escaneo por lotes del botón «Detectar nombres».
+ * Detecta nombres de personas con diccionario + forma + contexto (etiquetas como
+ * «Titular:» o «Firmado por», bloques de firma y repeticiones en la página).
  */
 export function detectPersonNamesInText(
   text: string,
-  options: { contextual?: boolean; stats?: HeuristicStats } = {},
+  options: { stats?: HeuristicStats } = {},
 ): Array<{ start: number; end: number; dict: boolean }> {
   const stats = options.stats;
   const results: Array<{ start: number; end: number; dict: boolean }> = [];
@@ -804,7 +776,6 @@ export function detectPersonNamesInText(
   while ((m = seqRe.exec(text)) !== null) {
     const raw = m[0];
     const start = m.index;
-    const end = start + raw.length;
     if (!isNameBoundary(text, start)) {
       seqRe.lastIndex = start + 1;
       continue;
@@ -868,7 +839,7 @@ export function detectPersonNamesInText(
 /** Detecta direcciones postales españolas (tipo de vía + nombre, C.P., «lugar y fecha»). */
 export function detectPostalAddressesInText(
   text: string,
-  options: { contextual?: boolean; stats?: HeuristicStats } = {},
+  options: { stats?: HeuristicStats } = {},
 ): Array<{ start: number; end: number }> {
   const results: Array<{ start: number; end: number }> = [];
   const push = (start: number, end: number) => {
@@ -930,7 +901,6 @@ export function detectPostalAddressesInText(
   // 3) «Lugar y fecha»: «En Sevilla, a 5 de mayo de 2026»
   PLACE_DATE_RE.lastIndex = 0;
   while ((m = PLACE_DATE_RE.exec(text)) !== null) {
-    if (!options.contextual) continue;
     push(m.index, m.index + m[0].length);
   }
 
@@ -1020,13 +990,13 @@ export function detectPiiInText(text: string, options: DetectOptions = {}): Text
   // Nombres de persona y direcciones postales: heurísticas locales (diccionario + forma + contexto).
   // Se ejecutan después de DNI/IBAN/teléfono para no reclamar tramos que no les corresponden.
   if (enabled.has('name')) {
-    for (const n of detectPersonNamesInText(text, { contextual: true, stats: options.stats })) {
+    for (const n of detectPersonNamesInText(text, { stats: options.stats })) {
       if (!overlaps(n.start, n.end, claimed)) addMatch('name', n.start, n.end, true);
     }
   }
 
   if (enabled.has('address')) {
-    for (const a of detectPostalAddressesInText(text, { contextual: true, stats: options.stats })) {
+    for (const a of detectPostalAddressesInText(text, { stats: options.stats })) {
       if (!overlaps(a.start, a.end, claimed)) addMatch('address', a.start, a.end, true);
     }
   }

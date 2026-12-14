@@ -13,10 +13,19 @@ import { loadPdf } from '../lib/pdfOperations';
 import type { LoadedPdf } from '../types';
 import { Alert, Button, Modal } from '../components/ui';
 
+/** Lo que muestra el diálogo. La promesa pendiente vive solo en `pendingRef`. */
 interface PasswordRequest {
   fileName: string;
   isRetry: boolean;
+}
+
+interface PendingPassword {
+  bytes: Uint8Array;
+  name: string;
+  isRetry: boolean;
   resolve: (pdf: LoadedPdf | null) => void;
+  /** Errores de la carga en curso: se muestran todos juntos al terminar. */
+  errors: string[];
 }
 
 interface PdfLoaderContextValue {
@@ -38,6 +47,13 @@ function looksLikePdf(file: File): boolean {
   return /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
 }
 
+/** Un mensaje con todos los errores de una carga de varios archivos. */
+function joinErrors(errors: string[]): string | null {
+  if (errors.length === 0) return null;
+  if (errors.length === 1) return errors[0];
+  return `No se pudieron abrir ${errors.length} archivos. ${errors.join(' · ')}`;
+}
+
 export function PdfLoaderProvider({ children }: { children: ReactNode }) {
   const [loadingFile, setLoadingFile] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -45,15 +61,10 @@ export function PdfLoaderProvider({ children }: { children: ReactNode }) {
   const [passwordValue, setPasswordValue] = useState('');
   const [checkingPassword, setCheckingPassword] = useState(false);
   const checkingRef = useRef(false);
-  const pendingRef = useRef<{
-    bytes: Uint8Array;
-    name: string;
-    isRetry: boolean;
-    resolve: (pdf: LoadedPdf | null) => void;
-  } | null>(null);
+  const pendingRef = useRef<PendingPassword | null>(null);
 
   const loadSingle = useCallback(
-    async (bytes: Uint8Array, name: string): Promise<LoadedPdf | null> => {
+    async (bytes: Uint8Array, name: string, errors: string[]): Promise<LoadedPdf | null> => {
       setLoadingFile(name);
       try {
         const pdf = await loadPdf(bytes, name);
@@ -61,22 +72,14 @@ export function PdfLoaderProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (err instanceof PasswordRequiredError || err instanceof InvalidPasswordError) {
           return new Promise<LoadedPdf | null>((resolve) => {
-            pendingRef.current = {
-              bytes,
-              name,
-              isRetry: err instanceof InvalidPasswordError,
-              resolve,
-            };
+            const isRetry = err instanceof InvalidPasswordError;
+            pendingRef.current = { bytes, name, isRetry, resolve, errors };
             setPasswordValue('');
-            setPasswordRequest({
-              fileName: name,
-              isRetry: err instanceof InvalidPasswordError,
-              resolve,
-            });
+            setPasswordRequest({ fileName: name, isRetry });
           });
         }
         const msg = err instanceof Error ? err.message : String(err);
-        setLastError(`No se pudo abrir «${name}»: ${msg}`);
+        errors.push(`No se pudo abrir «${name}»: ${msg}`);
         return null;
       } finally {
         setLoadingFile(null);
@@ -99,11 +102,11 @@ export function PdfLoaderProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (err instanceof InvalidPasswordError || err instanceof PasswordRequiredError) {
         pendingRef.current = { ...pending, isRetry: true };
-        setPasswordRequest({ fileName: pending.name, isRetry: true, resolve: pending.resolve });
+        setPasswordRequest({ fileName: pending.name, isRetry: true });
         setPasswordValue('');
       } else {
         const msg = err instanceof Error ? err.message : String(err);
-        setLastError(`No se pudo abrir «${pending.name}»: ${msg}`);
+        pending.errors.push(`No se pudo abrir «${pending.name}»: ${msg}`);
         pendingRef.current = null;
         setPasswordRequest(null);
         pending.resolve(null);
@@ -134,19 +137,21 @@ export function PdfLoaderProvider({ children }: { children: ReactNode }) {
     async (files: File[]): Promise<LoadedPdf[]> => {
       setLastError(null);
       const loaded: LoadedPdf[] = [];
+      const errors: string[] = [];
       for (const file of files) {
         if (!looksLikePdf(file)) {
-          setLastError(`«${file.name}» no es un archivo PDF.`);
+          errors.push(`«${file.name}» no es un archivo PDF.`);
           continue;
         }
         if (file.size === 0) {
-          setLastError(`«${file.name}» está vacío.`);
+          errors.push(`«${file.name}» está vacío.`);
           continue;
         }
         const bytes = await readFileBytes(file);
-        const pdf = await loadSingle(bytes, file.name);
+        const pdf = await loadSingle(bytes, file.name, errors);
         if (pdf) loaded.push(pdf);
       }
+      setLastError(joinErrors(errors));
       return loaded;
     },
     [loadSingle],
@@ -155,8 +160,10 @@ export function PdfLoaderProvider({ children }: { children: ReactNode }) {
   const loadBytes = useCallback(
     async (bytes: Uint8Array, name: string): Promise<LoadedPdf> => {
       setLastError(null);
-      const pdf = await loadSingle(bytes, name);
-      if (!pdf) throw new Error(`No se pudo cargar «${name}».`);
+      const errors: string[] = [];
+      const pdf = await loadSingle(bytes, name, errors);
+      setLastError(joinErrors(errors));
+      if (!pdf) throw new Error(errors[0] ?? `No se pudo cargar «${name}».`);
       return pdf;
     },
     [loadSingle],

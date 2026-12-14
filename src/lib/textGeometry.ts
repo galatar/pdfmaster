@@ -310,20 +310,29 @@ export function detectOnPage(index: PageTextIndex, options: DetectOptions = {}):
   return results;
 }
 
-/** Fusiona rectángulos normalizados que se solapan o se tocan en la misma línea. */
-export function mergeNormalizedRects(rects: NormalizedRect[]): NormalizedRect[] {
+/**
+ * Fusiona rectángulos normalizados con los mismos criterios que las cajas de texto. Los
+ * umbrales comparan altos con distancias horizontales, así que se trabaja en puntos de la
+ * página: con coordenadas normalizadas, una página vertical estira las distancias en x y
+ * dejaba sin fusionar palabras de la misma línea.
+ */
+export function mergeNormalizedRects(
+  rects: NormalizedRect[],
+  page: { width: number; height: number },
+): NormalizedRect[] {
+  const { width, height } = page;
   const merged = mergePxRects(
     rects.map((r) => ({
-      minX: r.nx * 1000,
-      minY: r.ny * 1000,
-      maxX: (r.nx + r.nw) * 1000,
-      maxY: (r.ny + r.nh) * 1000,
+      minX: r.nx * width,
+      minY: r.ny * height,
+      maxX: (r.nx + r.nw) * width,
+      maxY: (r.ny + r.nh) * height,
     })),
   );
   return merged.map((m) => ({
-    nx: clamp(m.minX / 1000, 0, 1),
-    ny: clamp(m.minY / 1000, 0, 1),
-    nw: clamp((m.maxX - m.minX) / 1000, 0, 1),
-    nh: clamp((m.maxY - m.minY) / 1000, 0, 1),
+    nx: clamp(m.minX / width, 0, 1),
+    ny: clamp(m.minY / height, 0, 1),
+    nw: clamp((m.maxX - m.minX) / width, 0, 1),
+    nh: clamp((m.maxY - m.minY) / height, 0, 1),
   }));
 }

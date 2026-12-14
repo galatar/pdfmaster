@@ -39,7 +39,8 @@ Un solo test: `npx vitest run src/lib/pii.test.ts` (o `-t "nombre del test"`).
 ## Arquitectura
 
 - `src/App.tsx` — cabecera, pestañas y el flujo entre herramientas: «Seguir trabajando con este PDF» pasa los bytes a otra herramienta con `handleSendTo` sin descargar ni volver a subir. Las tres herramientas siguen montadas para no perder su estado al cambiar de pestaña.
-- `src/tools/` — una herramienta por archivo: `AnonymizeTool`, `MergeTool`, `PagesTool`. `ToolId` está en `src/types.ts`.
+- `src/tools/` — una herramienta por archivo: `AnonymizeTool`, `MergeTool`, `PagesTool`. `ToolId` y `ToolSharedProps` están en `src/types.ts`. Los paneles que se han ido separando viven en `src/components/` (`anonymize/HiddenDataPanel`, `anonymize/ExportPanel`, `InsertPagesModal`).
+- TypeScript tiene activados `noUnusedLocals` y `noUnusedParameters`: el build falla con código sin usar.
 - `src/context/PdfLoaderContext.tsx` — carga de PDFs y el diálogo global de contraseña (`usePdfLoader`).
 - `src/lib/` — el motor, sin React:
   - `pdfjs.ts` — configura el worker de PDF.js (en Node usa la build `legacy`) y `openPdfjs`, que **siempre abre una copia** del buffer: PDF.js transfiere el `ArrayBuffer` al worker y lo deja inservible para `pdf-lib`.
@@ -48,6 +49,7 @@ Un solo test: `npx vitest run src/lib/pii.test.ts` (o `-t "nombre del test"`).
   - `pii.ts` — detectores de DNI/NIE, IBAN, tarjetas, correos, teléfonos y términos propios, con validación (letra de control, módulo 97, Luhn). Incluye también las **heurísticas locales de nombres de persona y direcciones postales** (diccionarios de nombres/apellidos y de tipos de vía, forma del dato, etiquetas de contexto y listas de palabras no personales `DOC_WORDS`/`ORG_HEADS`), expuestas como `detectPersonNamesInText` y `detectPostalAddressesInText`; las lanzan las etiquetas de categoría de la herramienta y son siempre propuestas a revisar. Las heurísticas de nombres son deliberadamente conservadoras (diccionario, etiqueta o repetición en la página) para no llenar la lista de falsos positivos. Al tocar estos regex, cuidado con el backtracking catastrófico y con las banderas de `RegExp` (una `g` ausente en un bucle `exec` cuelga la app).
   - `textGeometry.ts` — índice de texto por página y paso de coincidencias a rectángulos normalizados (también en páginas giradas).
   - `ocr.ts` — worker de Tesseract perezoso y conversión de bloques OCR al mismo `PageTextIndex`.
+  - `detection.ts` — `scanDocument`: el recorrido de detección de todo el documento (capa de texto, OCR, NER y descarte de lo ya censurado), sin React. El OCR y el NER se pueden inyectar, que es como se prueba en Node.
 - **Cómo funciona la censura:** las páginas con cajas se renderizan a imagen (150/200/300 DPI) con las cajas quemadas en los píxeles, así el texto de debajo desaparece de verdad. El documento de salida se reconstruye desde cero, sin revisiones incrementales ni objetos huérfanos. Cualquier cambio en `anonymizePdf` tiene que seguir pasando `verifyAnonymized` y los tests de extremo a extremo.
 
 ## Tests

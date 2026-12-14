@@ -56,47 +56,54 @@ export async function loadPdf(
   bytes.set(inputBytes);
 
   const pdfjsDoc = await openPdfjs(bytes, password);
-  let libDoc: PDFDocument | null = null;
-  let encryptedFallback = false;
-
+  // Si algo falla después de abrirlo con PDF.js, se libera: si no, el documento y su worker
+  // se quedarían en memoria sin que nadie pueda cerrarlos.
   try {
-    libDoc = await PDFDocument.load(bytes, {
-      updateMetadata: false,
-      throwOnInvalidObject: false,
-    });
-    if (libDoc.context.trailerInfo.Encrypt !== undefined) {
-      encryptedFallback = true;
-      libDoc = null;
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (/encrypt/i.test(msg) || (err as { name?: string })?.name === 'EncryptedPDFError') {
-      // PDF.js ya lo descifró (contraseña vacía o facilitada): operamos reconstruyendo páginas.
-      encryptedFallback = true;
-      libDoc = null;
-    } else {
-      throw new Error(`No se pudo leer la estructura del PDF: ${msg}`);
-    }
-  }
+    let libDoc: PDFDocument | null = null;
+    let encryptedFallback = false;
 
-  const pageSizes: Array<{ width: number; height: number }> = [];
-  for (let i = 1; i <= pdfjsDoc.numPages; i++) {
-    const page = await pdfjsDoc.getPage(i);
-    const vp = page.getViewport({ scale: 1 });
-    pageSizes.push({ width: vp.width, height: vp.height });
-  }
+    try {
+      libDoc = await PDFDocument.load(bytes, {
+        updateMetadata: false,
+        throwOnInvalidObject: false,
+      });
+      if (libDoc.context.trailerInfo.Encrypt !== undefined) {
+        encryptedFallback = true;
+        libDoc = null;
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/encrypt/i.test(msg) || (err as { name?: string })?.name === 'EncryptedPDFError') {
+        // PDF.js ya lo descifró (contraseña vacía o facilitada): operamos reconstruyendo páginas.
+        encryptedFallback = true;
+        libDoc = null;
+      } else {
+        throw new Error(`No se pudo leer la estructura del PDF: ${msg}`);
+      }
+    }
 
-  return {
-    id: uid('pdf'),
-    name,
-    size: bytes.byteLength,
-    bytes,
-    libDoc,
-    pdfjsDoc,
-    pageCount: pdfjsDoc.numPages,
-    pageSizes,
-    encryptedFallback,
-  };
+    const pageSizes: Array<{ width: number; height: number }> = [];
+    for (let i = 1; i <= pdfjsDoc.numPages; i++) {
+      const page = await pdfjsDoc.getPage(i);
+      const vp = page.getViewport({ scale: 1 });
+      pageSizes.push({ width: vp.width, height: vp.height });
+    }
+
+    return {
+      id: uid('pdf'),
+      name,
+      size: bytes.byteLength,
+      bytes,
+      libDoc,
+      pdfjsDoc,
+      pageCount: pdfjsDoc.numPages,
+      pageSizes,
+      encryptedFallback,
+    };
+  } catch (err) {
+    await pdfjsDoc.destroy().catch(() => undefined);
+    throw err;
+  }
 }
 
 export function createPageItems(pdf: LoadedPdf, indices?: number[]): PageItem[] {

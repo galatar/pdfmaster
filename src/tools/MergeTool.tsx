@@ -16,17 +16,12 @@ import { Alert, Badge, Button, Card, Checkbox, ProgressBar, cx } from '../compon
 import { usePdfLoader } from '../context/PdfLoaderContext';
 import { mergePdfs } from '../lib/pdfOperations';
 import { baseFileName, downloadPdf, formatBytes, parsePageRange, uid } from '../lib/utils';
-import type { LoadedPdf, ToolId } from '../types';
+import type { LoadedPdf, ToolSharedProps } from '../types';
 
 interface MergeItem {
   key: string;
   pdf: LoadedPdf;
   range: string;
-}
-
-export interface ToolSharedProps {
-  onSendTo: (tool: ToolId, bytes: Uint8Array, name: string) => Promise<void>;
-  incoming?: { bytes: Uint8Array; name: string; token: number } | null;
 }
 
 export function MergeTool({ onSendTo, incoming }: ToolSharedProps) {

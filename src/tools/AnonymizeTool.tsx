@@ -10,7 +10,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Eraser,
   Eye,
   EyeOff,
   FileLock2,
@@ -31,6 +30,8 @@ import { Dropzone } from '../components/Dropzone';
 import { PageThumbnail, clearThumbnailCacheFor } from '../components/PageThumbnail';
 import { PrivacyReportPanel } from '../components/PrivacyReport';
 import { RedactionCanvas } from '../components/RedactionCanvas';
+import { ExportPanel } from '../components/anonymize/ExportPanel';
+import { HiddenDataPanel } from '../components/anonymize/HiddenDataPanel';
 import { ResultCard } from '../components/ResultCard';
 import {
   Alert,
@@ -43,15 +44,20 @@ import {
   cx,
 } from '../components/ui';
 import { usePdfLoader } from '../context/PdfLoaderContext';
-import { checkOcrAvailability, ocrPageToTextIndex, terminateOcr } from '../lib/ocr';
+import { checkOcrAvailability, terminateOcr } from '../lib/ocr';
 import { anonymizePdf } from '../lib/pdfOperations';
-import { detectPeopleLocal, terminateNer } from '../lib/ner';
+import {
+  SCANNED_PAGE_MAX_CHARS,
+  lowConfidenceNotice,
+  nerWarningFor,
+  scanDocument,
+  type OcrMode,
+} from '../lib/detection';
+import { terminateNer } from '../lib/ner';
 import { inspectPdf } from '../lib/pdfSecurity';
-import { PII_CATEGORY_LABELS, type HeuristicStats } from '../lib/pii';
+import { PII_CATEGORY_LABELS } from '../lib/pii';
 import {
   buildPageTextIndex,
-  detectOnPage,
-  rectsForRange,
   type PageTextIndex,
 } from '../lib/textGeometry';
 import { baseFileName, clamp, downloadPdf, formatBytes, uid } from '../lib/utils';
@@ -65,10 +71,8 @@ import type {
   PrivacyReport,
   RedactionBox,
   RedactionColor,
+  ToolSharedProps,
 } from '../types';
-import type { ToolSharedProps } from './MergeTool';
-
-type OcrMode = 'off' | 'scanned' | 'all';
 
 interface ExportResult {
   bytes: Uint8Array;
@@ -100,14 +104,6 @@ const CATEGORY_TONES: Record<PiiCategory, 'rose' | 'sky' | 'amber' | 'emerald' |
 };
 
 const MAX_BOX_HISTORY = 60;
-
-function coverageRatio(inner: NormalizedRect, outer: NormalizedRect): number {
-  const ix = Math.max(0, Math.min(inner.nx + inner.nw, outer.nx + outer.nw) - Math.max(inner.nx, outer.nx));
-  const iy = Math.max(0, Math.min(inner.ny + inner.nh, outer.ny + outer.nh) - Math.max(inner.ny, outer.ny));
-  const inter = ix * iy;
-  const area = inner.nw * inner.nh;
-  return area > 0 ? inter / area : 0;
-}
 
 export function AnonymizeTool({
   onSendTo,
@@ -267,7 +263,7 @@ export function AnonymizeTool({
         textCache.current.set(i - 1, idx);
         chars += idx.text.replace(/\s/g, '').length;
       }
-      if (chars < 25) setLooksScanned(true);
+      if (chars < SCANNED_PAGE_MAX_CHARS) setLooksScanned(true);
     } catch {
       // noop
     }
@@ -352,7 +348,6 @@ export function AnonymizeTool({
     if (!pdf || scanning) return;
     const activeCats = AUTO_CATEGORIES.filter((c) => categories[c.id]).map((c) => c.id);
     const includeCustom = customTerms.length > 0;
-    const modeLabel = 'datos personales';
     if (activeCats.length === 0 && !includeCustom) {
       setActionError('Activa al menos un tipo de dato o añade un nombre/término personalizado para buscar.');
       return;
@@ -361,168 +356,24 @@ export function AnonymizeTool({
     setActionError(null);
     setNerWarning(null);
     setScanning(true);
-    const allFound: PiiMatch[] = [];
-    const detectCategories: PiiCategory[] = [
-      ...activeCats,
-      ...(includeCustom ? (['custom'] as const) : []),
-    ];
-    const total = pdf.pageCount;
-    const stats: HeuristicStats = { dictNameHits: 0, shapeNameHits: 0, addressHits: 0, shapeSequences: 0 };
-    let skippedNer = 0;
-    const skippedPages = new Set<number>();
-    // Si el NER falla (modelo ausente, worker roto...), se apaga para el resto de la pasada
-    // y las heurísticas siguen: no se pierde lo que ya se ha encontrado.
-    let nerFailure: string | null = null;
-
-    const addNer = async (index: PageTextIndex, pageIndex: number, pageFound: PiiMatch[]) => {
-      if (!useNer || nerFailure || !detectCategories.includes('name') || !index.text.trim()) return;
-      let result: Awaited<ReturnType<typeof detectPeopleLocal>>;
-      try {
-        result = await detectPeopleLocal(index.text);
-      } catch (err) {
-        nerFailure = err instanceof Error ? err.message : String(err);
-        return;
-      }
-      skippedNer += result.skipped;
-      if (result.skipped) skippedPages.add(pageIndex + 1);
-      for (const span of result.spans) {
-        const candidateBoxes = rectsForRange(index, span.start, span.end);
-        if (!candidateBoxes.length) continue;
-        const duplicate = pageFound.some((p) => p.category === 'name' &&
-          p.text.toLowerCase() === span.text.toLowerCase() &&
-          p.boxes.some((pb) => candidateBoxes.some((b) => coverageRatio(b, pb) > 0.5)));
-        if (!duplicate) pageFound.push({ id: uid('pii'), pageIndex, category: 'name', text: span.text, boxes: candidateBoxes, selected: true });
-      }
-    };
-
     try {
-      for (let i = 0; i < total; i++) {
-        setScanProgress({
-          page: i + 1,
-          total,
-          label: `Buscando ${modeLabel} en la página ${i + 1} de ${total}`,
-          pct: i / total,
-        });
-        await new Promise((r) => setTimeout(r, 0));
-
-        let textIndex = textCache.current.get(i);
-        if (!textIndex) {
-          const page = await pdf.pdfjsDoc.getPage(i + 1);
-          textIndex = buildPageTextIndex(
-            await page.getTextContent(),
-            page.getViewport({ scale: 1 }),
-          );
-          textCache.current.set(i, textIndex);
-        }
-
-        const pageFound: PiiMatch[] = [];
-        if (textIndex.text.trim().length > 0) {
-          for (const d of detectOnPage(textIndex, {
-            customTerms,
-            wholeWordCustom: wholeWord,
-            categories: detectCategories,
-            stats,
-          })) {
-            pageFound.push({
-              id: d.id,
-              pageIndex: i,
-              category: d.category,
-              text: d.text,
-              boxes: d.boxes,
-              selected: true,
-            });
-          }
-        }
-
-        await addNer(textIndex, i, pageFound);
-
-        const charCount = textIndex.text.replace(/\s/g, '').length;
-        const shouldOcr =
-          ocrAvailable === true &&
-          (ocrMode === 'all' || (ocrMode === 'scanned' && charCount < 25));
-
-        if (shouldOcr) {
-          let ocrIndex = ocrCache.current.get(i);
-          if (!ocrIndex) {
-            const page = await pdf.pdfjsDoc.getPage(i + 1);
-            ocrIndex = await ocrPageToTextIndex(page, 200, (label, pct) => {
-              setScanProgress({
-                page: i + 1,
-                total,
-                label: `OCR local · Página ${i + 1}/${total} · ${label}`,
-                pct: (i + pct) / total,
-              });
-            });
-            ocrCache.current.set(i, ocrIndex);
-          } else {
-            setScanProgress({
-              page: i + 1,
-              total,
-              label: `Buscando datos en OCR de la página ${i + 1}/${total}`,
-              pct: (i + 0.5) / total,
-            });
-          }
-
-          if (ocrIndex.text.trim().length > 0) {
-            for (const d of detectOnPage(ocrIndex, {
-              customTerms,
-              wholeWordCustom: wholeWord,
-              categories: detectCategories,
-              relaxedValidation: true,
-              stats,
-            })) {
-              const duplicate = pageFound.some(
-                (p) =>
-                  p.text.toLowerCase() === d.text.toLowerCase() &&
-                  p.boxes.some((pb) => d.boxes.some((db) => coverageRatio(db, pb) > 0.5)),
-              );
-              if (!duplicate) {
-                pageFound.push({
-                  id: d.id,
-                  pageIndex: i,
-                  category: d.category,
-                  text: d.text,
-                  boxes: d.boxes,
-                  selected: true,
-                });
-              }
-            }
-          }
-          await addNer(ocrIndex, i, pageFound);
-        }
-
-        const pageBoxes = boxes.filter((b) => b.pageIndex === i);
-        for (const m of pageFound) {
-          const alreadyRedacted = m.boxes.every((mb) =>
-            pageBoxes.some((rb) => coverageRatio(mb, rb) > 0.75),
-          );
-          if (!alreadyRedacted) allFound.push(m);
-        }
-      }
-
-      setMatches(allFound);
+      const result = await scanDocument(pdf, {
+        categories: [...activeCats, ...(includeCustom ? (['custom'] as const) : [])],
+        customTerms,
+        wholeWord,
+        ocrMode,
+        ocrAvailable: ocrAvailable === true,
+        useNer,
+        existingBoxes: boxes,
+        textCache: textCache.current,
+        ocrCache: ocrCache.current,
+        onProgress: setScanProgress,
+      });
+      setMatches(result.matches);
       setScanDone(true);
-      const nerNotes: string[] = [];
-      if (nerFailure) nerNotes.push(`El NER local falló y se desactivó para este análisis (${nerFailure}). Las heurísticas sí se ejecutaron en todas las páginas; revisa los nombres manualmente.`);
-      if (skippedNer) nerNotes.push(`El NER no pudo localizar con seguridad ${skippedNer} fragmento(s) en las páginas ${[...skippedPages].join(', ')}. Revísalas manualmente; las heurísticas sí se ejecutaron.`);
-      if (nerNotes.length) setNerWarning(nerNotes.join(' '));
-
-      // Aviso de confianza baja: nombres que solo encajan por forma o direcciones que no
-      // proceden de un tipo de vía reconocido.
-      const nameHits = allFound.filter((m) => m.category === 'name').length;
-      const addressHits = allFound.filter((m) => m.category === 'address').length;
-      const weak =
-        (nameHits > 0 && stats.dictNameHits === 0) ||
-        (addressHits > 0 && stats.addressHits < addressHits);
-      setDetectionNotice(
-        allFound.length > 0 && weak
-          ? `Se han propuesto ${allFound.length} coincidencias que no encajan del todo con el diccionario de nombres y vías: revísalas antes de censurar.`
-          : null,
-      );
-
-      if (allFound.length > 0) {
-        setCurrentPage(allFound[0].pageIndex);
-      }
+      setNerWarning(nerWarningFor(result));
+      setDetectionNotice(lowConfidenceNotice(result));
+      if (result.matches.length > 0) setCurrentPage(result.matches[0].pageIndex);
     } catch (err) {
       setActionError(
         err instanceof Error
@@ -760,45 +611,16 @@ export function AnonymizeTool({
           <PrivacyReportPanel report={report} />
 
           {/* 1. Datos ocultos */}
-          <Card className="space-y-2.5 p-4">
-            <SectionTitle
-              icon={<Eraser className="h-4 w-4" />}
-              title="1. Datos ocultos a eliminar"
-            />
-            <Checkbox
-              checked={stripMetadata}
-              onChange={(e) => setStripMetadata(e.target.checked)}
-              label="Metadatos y fechas (Info + XMP)"
-              description="Autor, título, creador, productor y campos personalizados"
-            />
-            <Checkbox
-              checked={removeAnnotations}
-              onChange={(e) => setRemoveAnnotations(e.target.checked)}
-              label="Comentarios, notas y enlaces"
-              description="Elimina anotaciones interactivas y sus autores"
-            />
-            <Checkbox
-              checked={removeForms}
-              onChange={(e) => setRemoveForms(e.target.checked)}
-              label="Campos de formulario y sus valores"
-              description="Quita datos rellenados almacenados en el formulario"
-            />
-            <div className="flex items-start gap-2.5 rounded-lg bg-emerald-50/80 px-2.5 py-2 text-xs text-emerald-800">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                <strong>Siempre eliminados:</strong> archivos adjuntos, JavaScript, acciones
-                automáticas y revisiones anteriores del archivo.
-              </span>
-            </div>
-            <div className="border-t border-slate-100 pt-2">
-              <Checkbox
-                checked={flattenAll}
-                onChange={(e) => setFlattenAll(e.target.checked)}
-                label="Aplanar todas las páginas a imagen"
-                description="Máxima privacidad: ningún texto quedará seleccionable"
-              />
-            </div>
-          </Card>
+          <HiddenDataPanel
+            stripMetadata={stripMetadata}
+            setStripMetadata={setStripMetadata}
+            removeAnnotations={removeAnnotations}
+            setRemoveAnnotations={setRemoveAnnotations}
+            removeForms={removeForms}
+            setRemoveForms={setRemoveForms}
+            flattenAll={flattenAll}
+            setFlattenAll={setFlattenAll}
+          />
 
           {/* 2. Detección automática */}
           <Card className="space-y-3 p-4">
@@ -1172,107 +994,23 @@ export function AnonymizeTool({
           </Card>
 
           {/* 4. Exportar */}
-          <Card className="space-y-3 border-emerald-200 p-4">
-            <SectionTitle
-              icon={<ShieldCheck className="h-4 w-4 text-emerald-600!" />}
-              title="4. Generar PDF anonimizado"
-            />
-
-            {rasterizedCount > 0 ? (
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="raster-dpi" className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Calidad de imagen
-                  </label>
-                  <select
-                    id="raster-dpi"
-                    value={rasterDpi}
-                    onChange={(e) => setRasterDpi(Number(e.target.value))}
-                    className="h-8.5 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value={150}>150 DPI · ligero</option>
-                    <option value={200}>200 DPI · recomendado</option>
-                    <option value={300}>300 DPI · impresión</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="raster-format" className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Compresión
-                  </label>
-                  <select
-                    id="raster-format"
-                    value={imageFormat}
-                    onChange={(e) => setImageFormat(e.target.value as 'jpeg' | 'png')}
-                    className="h-8.5 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value="jpeg">JPEG · compacto</option>
-                    <option value="png">PNG · sin pérdida</option>
-                  </select>
-                </div>
-                <div className="col-span-2">
-                  <Checkbox
-                    checked={showCensoredLabel}
-                    onChange={(e) => setShowCensoredLabel(e.target.checked)}
-                    label="Escribir «CENSURADO» dentro de las cajas negras"
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-600">
-                Sin cajas de censura: se conservará el texto vectorial seleccionable y se reconstruirá
-                el archivo sin los datos ocultos elegidos.
-              </p>
-            )}
-
-            {rasterizedCount > 0 && (
-              <Alert tone="info">
-                Se aplanarán <strong>{rasterizedCount}</strong> de {pdf.pageCount} páginas: el texto y
-                los vectores bajo las cajas se destruyen y no podrán recuperarse ni copiarse.
-              </Alert>
-            )}
-
-            <div>
-              <label htmlFor="anon-output" className="mb-1 block text-xs font-semibold text-slate-700">
-                Nombre del archivo
-              </label>
-              <div className="flex items-center rounded-lg border border-slate-300 bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
-                <input
-                  id="anon-output"
-                  type="text"
-                  value={outputName}
-                  onChange={(e) => setOutputName(e.target.value)}
-                  className="h-9 min-w-0 flex-1 rounded-l-lg px-2.5 text-sm focus:outline-none"
-                />
-                <span className="pr-2.5 text-xs font-medium text-slate-400">.pdf</span>
-              </div>
-            </div>
-
-            {exporting && (
-              <ProgressBar
-                tone="emerald"
-                value={exportProgress.total ? exportProgress.done / exportProgress.total : 0.95}
-                label={exportStage}
-                sublabel={
-                  exportProgress.done < exportProgress.total
-                    ? `${exportProgress.done}/${exportProgress.total}`
-                    : 'Verificando'
-                }
-              />
-            )}
-
-            <Button
-              variant="success"
-              size="lg"
-              className="w-full"
-              loading={exporting}
-              disabled={scanning}
-              onClick={() => void handleExport()}
-            >
-              <ShieldCheck className="h-5 w-5" />
-              Anonimizar y descargar PDF
-            </Button>
-          </Card>
+          <ExportPanel
+            rasterizedCount={rasterizedCount}
+            pageCount={pdf.pageCount}
+            rasterDpi={rasterDpi}
+            setRasterDpi={setRasterDpi}
+            imageFormat={imageFormat}
+            setImageFormat={setImageFormat}
+            showCensoredLabel={showCensoredLabel}
+            setShowCensoredLabel={setShowCensoredLabel}
+            outputName={outputName}
+            setOutputName={setOutputName}
+            exporting={exporting}
+            exportStage={exportStage}
+            exportProgress={exportProgress}
+            disabled={scanning}
+            onExport={() => void handleExport()}
+          />
         </div>
 
         {/* Visor central (primero en móvil para censurar directamente) */}

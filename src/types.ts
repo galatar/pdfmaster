@@ -3,6 +3,12 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 export type ToolId = 'anonymize' | 'merge' | 'pages';
 
+/** Lo que reciben todas las herramientas desde `App`: el envío a otra herramienta y lo recibido. */
+export interface ToolSharedProps {
+  onSendTo: (tool: ToolId, bytes: Uint8Array, name: string) => Promise<void>;
+  incoming?: { bytes: Uint8Array; name: string; token: number } | null;
+}
+
 export interface LoadedPdf {
   id: string;
   name: string;
