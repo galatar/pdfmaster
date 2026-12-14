@@ -156,7 +156,7 @@ Abre **<http://localhost:4173>** en tu navegador (Chrome/Edge 110+, Firefox 115+
 - **Windows: «la ejecución de scripts está deshabilitada en este sistema»** (PowerShell): usa la terminal clásica escribiendo `cmd` en la barra de direcciones del Explorador, o ejecuta una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y confirma.
 - **No funciona al abrir `dist/index.html` con doble clic:** es normal. Los navegadores bloquean los *Web Workers* (PDF.js y OCR) en archivos abiertos con `file://`. Ábrela siempre con `npm run preview`.
 - **El puerto 4173 está ocupado:** la terminal indicará otra dirección (por ejemplo `http://localhost:4174`); usa esa.
-- **El NER da error al analizar:** falta el modelo o quedó a medias. Ejecuta `npm run download:ner` y después `npm run build`.
+- **Aparece el aviso «El NER local falló»:** falta el modelo o quedó a medias. Ejecuta `npm run download:ner` y después `npm run build`.
 
 > `npm run preview` también deja la aplicación accesible desde otros dispositivos de tu red local (por ejemplo, el móvil en la misma wifi). Cada dispositivo procesa los PDFs en su propio navegador: ningún archivo pasa por tu ordenador ni por internet.
 
@@ -203,8 +203,8 @@ detector sustituye la revisión humana.
 **Instalación del modelo.** Los pesos (~135 MB) no están en Git: se instalan con
 `npm run download:ner` ([paso 5](#paso-5-opcional-descarga-el-modelo-de-detección-de-nombres)),
 que no envía PDFs ni texto del usuario y comprueba el SHA-256 del ONNX. Después hay que repetir
-`npm run build` para incluirlos en `dist/`. Si se activa sin el modelo, el análisis informa del
-error y conserva las coincidencias anteriores.
+`npm run build` para incluirlos en `dist/`. Si se activa sin el modelo o el NER falla, se
+desactiva para ese análisis y se avisa; las heurísticas siguen buscando en todas las páginas.
 
 **Sin acceso a Hugging Face.** Copia desde otra máquina los archivos de esa revisión a
 `public/ner/models/pdfmaster-ner/`: `config.json`, `tokenizer.json`, `tokenizer_config.json`,

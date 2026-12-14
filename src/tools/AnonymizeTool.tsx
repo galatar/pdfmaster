@@ -370,10 +370,19 @@ export function AnonymizeTool({
     const stats: HeuristicStats = { dictNameHits: 0, shapeNameHits: 0, addressHits: 0, shapeSequences: 0 };
     let skippedNer = 0;
     const skippedPages = new Set<number>();
+    // Si el NER falla (modelo ausente, worker roto...), se apaga para el resto de la pasada
+    // y las heurísticas siguen: no se pierde lo que ya se ha encontrado.
+    let nerFailure: string | null = null;
 
     const addNer = async (index: PageTextIndex, pageIndex: number, pageFound: PiiMatch[]) => {
-      if (!useNer || !detectCategories.includes('name') || !index.text.trim()) return;
-      const result = await detectPeopleLocal(index.text);
+      if (!useNer || nerFailure || !detectCategories.includes('name') || !index.text.trim()) return;
+      let result: Awaited<ReturnType<typeof detectPeopleLocal>>;
+      try {
+        result = await detectPeopleLocal(index.text);
+      } catch (err) {
+        nerFailure = err instanceof Error ? err.message : String(err);
+        return;
+      }
       skippedNer += result.skipped;
       if (result.skipped) skippedPages.add(pageIndex + 1);
       for (const span of result.spans) {
@@ -493,7 +502,10 @@ export function AnonymizeTool({
 
       setMatches(allFound);
       setScanDone(true);
-      if (skippedNer) setNerWarning(`El NER no pudo localizar con seguridad ${skippedNer} fragmento(s) en las páginas ${[...skippedPages].join(', ')}. Revísalas manualmente; las heurísticas sí se ejecutaron.`);
+      const nerNotes: string[] = [];
+      if (nerFailure) nerNotes.push(`El NER local falló y se desactivó para este análisis (${nerFailure}). Las heurísticas sí se ejecutaron en todas las páginas; revisa los nombres manualmente.`);
+      if (skippedNer) nerNotes.push(`El NER no pudo localizar con seguridad ${skippedNer} fragmento(s) en las páginas ${[...skippedPages].join(', ')}. Revísalas manualmente; las heurísticas sí se ejecutaron.`);
+      if (nerNotes.length) setNerWarning(nerNotes.join(' '));
 
       // Aviso de confianza baja: nombres que solo encajan por forma o direcciones que no
       // proceden de un tipo de vía reconocido.
