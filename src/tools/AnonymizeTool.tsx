@@ -580,16 +580,8 @@ export function AnonymizeTool({
       const name = `${baseFileName(outputName)}.pdf`;
       setResult({ bytes, name, pages: pdf.pageCount, verification, options });
       downloadPdf(bytes, name);
-      // Actualizar el informe con el estado verificado
-      setReport({
-        metadata: [],
-        annotationCount: options.removeAnnotations ? 0 : report?.annotationCount ?? 0,
-        formFieldCount: options.removeForms ? 0 : report?.formFieldCount ?? 0,
-        formFieldNames: options.removeForms ? [] : report?.formFieldNames ?? [],
-        embeddedFiles: [],
-        hasJavaScript: false,
-        hasXmp: false,
-      });
+      // El panel «Informe del PDF original» sigue describiendo el original. Lo que queda en
+      // el PDF exportado lo dice la verificación real de la tarjeta de resultado.
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'No se pudo anonimizar el PDF.');
     } finally {
