@@ -6,41 +6,32 @@ import {
   useState,
 } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
   CheckCircle2,
-  Eye,
-  EyeOff,
   FileLock2,
   Lock,
-  Maximize2,
-  MousePointer2,
-  Plus,
   ScanSearch,
   ShieldCheck,
-  SquareDashed,
-  Trash2,
-  Undo2,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { Dropzone } from '../components/Dropzone';
 import { PageThumbnail, clearThumbnailCacheFor } from '../components/PageThumbnail';
 import { PrivacyReportPanel } from '../components/PrivacyReport';
 import { RedactionCanvas } from '../components/RedactionCanvas';
+import { BoxesPanel } from '../components/anonymize/BoxesPanel';
+import {
+  AUTO_CATEGORIES,
+  DetectionPanel,
+  type AutoCategory,
+} from '../components/anonymize/DetectionPanel';
 import { ExportPanel } from '../components/anonymize/ExportPanel';
 import { HiddenDataPanel } from '../components/anonymize/HiddenDataPanel';
+import { ViewerToolbar } from '../components/anonymize/ViewerToolbar';
 import { ResultCard } from '../components/ResultCard';
 import {
   Alert,
   Badge,
   Button,
   Card,
-  Checkbox,
-  ProgressBar,
-  SectionTitle,
   cx,
 } from '../components/ui';
 import { usePdfLoader } from '../context/PdfLoaderContext';
@@ -66,7 +57,6 @@ import type {
   AnonymizeVerification,
   LoadedPdf,
   NormalizedRect,
-  PiiCategory,
   PiiMatch,
   PrivacyReport,
   RedactionBox,
@@ -81,27 +71,6 @@ interface ExportResult {
   verification: AnonymizeVerification;
   options: AnonymizeOptions;
 }
-
-const AUTO_CATEGORIES: Array<{ id: Exclude<PiiCategory, 'custom'>; short: string }> = [
-  { id: 'name', short: 'Nombres' },
-  { id: 'address', short: 'Direcciones' },
-  { id: 'dni', short: 'DNI / NIE' },
-  { id: 'email', short: 'Emails' },
-  { id: 'phone', short: 'Teléfonos' },
-  { id: 'iban', short: 'IBAN' },
-  { id: 'card', short: 'Tarjetas' },
-];
-
-const CATEGORY_TONES: Record<PiiCategory, 'rose' | 'sky' | 'amber' | 'emerald' | 'indigo' | 'slate'> = {
-  dni: 'rose',
-  email: 'sky',
-  phone: 'amber',
-  iban: 'emerald',
-  card: 'indigo',
-  name: 'sky',
-  address: 'emerald',
-  custom: 'slate',
-};
 
 const MAX_BOX_HISTORY = 60;
 
@@ -127,7 +96,7 @@ export function AnonymizeTool({
   const [showCensoredLabel, setShowCensoredLabel] = useState(false);
 
   // Detección automática
-  const [categories, setCategories] = useState<Record<Exclude<PiiCategory, 'custom'>, boolean>>({
+  const [categories, setCategories] = useState<Record<AutoCategory, boolean>>({
     name: true,
     address: true,
     dni: true,
@@ -623,375 +592,81 @@ export function AnonymizeTool({
           />
 
           {/* 2. Detección automática */}
-          <Card className="space-y-3 p-4">
-            <SectionTitle
-              icon={<ScanSearch className="h-4 w-4" />}
-              title="2. Buscar datos personales"
-              subtitle="Selecciona qué localizar en todo el documento"
-            />
-
-            <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
-              <Checkbox
-                checked={useNer}
-                disabled={scanning}
-                onChange={(e) => setUseNer(e.target.checked)}
-                label="PRO · NER local para nombres"
-              />
-              <p className="mt-1 text-[11px] leading-snug text-slate-600">
-                Modelo multilingüe ONNX cuantizado, ejecutado en tu navegador. Complementa las reglas
-                para nombres, también sobre OCR; no detecta direcciones. Requiere instalar los pesos
-                locales antes de generar la aplicación. Puede ser lento y cometer errores: revisa siempre.
-              </p>
-            </div>
-            {nerWarning && <Alert tone="warning" onClose={() => setNerWarning(null)}>{nerWarning}</Alert>}
-
-            <div className="flex flex-wrap gap-1.5">
-              {AUTO_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={categories[c.id]}
-                  onClick={() => setCategories((prev) => ({ ...prev, [c.id]: !prev[c.id] }))}
-                  className={cx(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                    categories[c.id]
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300',
-                  )}
-                >
-                  {categories[c.id] && <Check className="h-3 w-3" />}
-                  {c.short}
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] leading-snug text-slate-500">
-              Los nombres y direcciones también se localizan con reglas locales: revisa siempre las
-              propuestas antes de censurar.
-            </p>
-
-            {detectionNotice && (
-              <Alert tone="warning" onClose={() => setDetectionNotice(null)}>
-                {detectionNotice}
-              </Alert>
-            )}
-
-            <div>
-              <label htmlFor="custom-terms" className="mb-1 block text-xs font-semibold text-slate-700">
-                Nombres, empresa u otros términos
-              </label>
-              <form
-                className="flex gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addCustomTerms();
-                }}
-              >
-                <input
-                  id="custom-terms"
-                  type="text"
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Ej. María García, Acme SL"
-                  className="h-8.5 min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 text-xs focus:border-indigo-500 focus:outline-none"
-                />
-                <Button size="sm" variant="outline" type="submit" disabled={customInput.trim().length < 2}>
-                  <Plus className="h-3.5 w-3.5" />
-                  Añadir
-                </Button>
-              </form>
-              {customTerms.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {customTerms.map((t) => (
-                    <span
-                      key={t}
-                      className="inline-flex items-center gap-1 rounded-md bg-slate-100 py-0.5 pr-1 pl-2 text-[11px] font-medium text-slate-700"
-                    >
-                      {t}
-                      <button
-                        type="button"
-                        aria-label={`Quitar ${t}`}
-                        onClick={() => setCustomTerms((prev) => prev.filter((x) => x !== t))}
-                        className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              <Checkbox
-                checked={wholeWord}
-                onChange={(e) => setWholeWord(e.target.checked)}
-                label="Coincidir palabras completas"
-                className="mt-1 text-xs"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="ocr-mode" className="mb-1 block text-xs font-semibold text-slate-700">
-                OCR local en español (escaneados)
-              </label>
-              <select
-                id="ocr-mode"
-                value={ocrMode}
-                disabled={ocrAvailable === false}
-                onChange={(e) => setOcrMode(e.target.value as OcrMode)}
-                className="h-8.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
-              >
-                <option value="off">Desactivado (solo texto del PDF)</option>
-                <option value="scanned">Solo páginas sin texto (recomendado)</option>
-                <option value="all">Todas las páginas (más lento)</option>
-              </select>
-              {ocrAvailable === false && (
-                <p className="mt-1 text-[11px] text-amber-700">
-                  Recursos OCR no encontrados: ejecuta <code>npm install</code> o{' '}
-                  <code>npm run setup:ocr</code>.
-                </p>
-              )}
-            </div>
-
-            <Button
-              variant="primary"
-              className="w-full"
-              loading={scanning}
-              onClick={handleScan}
-            >
-              <ScanSearch className="h-4 w-4" />
-              {scanDone ? 'Volver a analizar con los tipos marcados' : 'Analizar tipos marcados'}
-            </Button>
-
-            {scanning && (
-              <ProgressBar
-                value={scanProgress.pct}
-                label={scanProgress.label}
-                sublabel={`${Math.round(scanProgress.pct * 100)}%`}
-              />
-            )}
-
-            {scanDone && !scanning && (
-              <div className="space-y-2.5 border-t border-slate-100 pt-3">
-                {matches.length === 0 ? (
-                  <Alert tone="success">
-                    No quedan coincidencias pendientes con los criterios elegidos
-                    {boxes.length > 0 ? ' (las ya censuradas no se repiten).' : '.'}{' '}
-                    Revisa visualmente el documento por si hubiera datos en logotipos, firmas o fotos.
-                  </Alert>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="text-xs font-semibold text-slate-800">
-                        {matches.length} coincidencia{matches.length === 1 ? '' : 's'} pendiente
-                        {matches.length === 1 ? '' : 's'}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant={onlyCurrentPageMatches ? 'secondary' : 'ghost'}
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => setOnlyCurrentPageMatches((v) => !v)}
-                        >
-                          {onlyCurrentPageMatches ? `Pág. ${currentPage + 1}` : 'Solo esta pág.'}
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px]">
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="cursor-pointer font-medium text-indigo-600 hover:underline"
-                          onClick={() =>
-                            setMatches((prev) =>
-                              prev.map((m) =>
-                                onlyCurrentPageMatches && m.pageIndex !== currentPage
-                                  ? m
-                                  : { ...m, selected: true },
-                              ),
-                            )
-                          }
-                        >
-                          Marcar {onlyCurrentPageMatches ? 'página' : 'todas'}
-                        </button>
-                        <button
-                          type="button"
-                          className="cursor-pointer text-slate-500 hover:underline"
-                          onClick={() => setMatches((prev) => prev.map((m) => ({ ...m, selected: false })))}
-                        >
-                          Ninguna
-                        </button>
-                      </div>
-                      <span className="text-slate-500">{selectedMatchCount} marcadas</span>
-                    </div>
-
-                    <ul className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-1">
-                      {visibleMatches.map((m) => (
-                        <li
-                          key={m.id}
-                          className={cx(
-                            'flex items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-slate-50',
-                            flashMatchId === m.id && 'bg-amber-50',
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={m.selected}
-                            aria-label={`Seleccionar ${m.text}`}
-                            onChange={() =>
-                              setMatches((prev) =>
-                                prev.map((x) => (x.id === m.id ? { ...x, selected: !x.selected } : x)),
-                              )
-                            }
-                            className="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-indigo-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => locateMatch(m)}
-                            className="min-w-0 flex-1 cursor-pointer text-left"
-                            title="Ir a la página y resaltar"
-                          >
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Badge tone={CATEGORY_TONES[m.category]}>{PII_CATEGORY_LABELS[m.category]}</Badge>
-                              <span className="text-[10px] font-medium text-slate-400">pág. {m.pageIndex + 1}</span>
-                            </div>
-                            <p className="mt-0.5 font-mono text-xs break-all text-slate-800">{m.text}</p>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <Button
-                      variant="success"
-                      className="w-full"
-                      disabled={selectedMatchCount === 0}
-                      onClick={censorSelectedMatches}
-                    >
-                      <SquareDashed className="h-4 w-4" />
-                      Censurar seleccionadas ({selectedMatchCount})
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-          </Card>
+          <DetectionPanel
+            useNer={useNer}
+            setUseNer={setUseNer}
+            nerWarning={nerWarning}
+            onDismissNerWarning={() => setNerWarning(null)}
+            categories={categories}
+            onToggleCategory={(id) => setCategories((prev) => ({ ...prev, [id]: !prev[id] }))}
+            detectionNotice={detectionNotice}
+            onDismissDetectionNotice={() => setDetectionNotice(null)}
+            customInput={customInput}
+            setCustomInput={setCustomInput}
+            customTerms={customTerms}
+            onAddCustomTerms={addCustomTerms}
+            onRemoveCustomTerm={(t) => setCustomTerms((prev) => prev.filter((x) => x !== t))}
+            wholeWord={wholeWord}
+            setWholeWord={setWholeWord}
+            ocrMode={ocrMode}
+            setOcrMode={setOcrMode}
+            ocrAvailable={ocrAvailable}
+            scanning={scanning}
+            scanDone={scanDone}
+            scanProgress={scanProgress}
+            onScan={handleScan}
+            matches={matches}
+            visibleMatches={visibleMatches}
+            selectedMatchCount={selectedMatchCount}
+            onlyCurrentPageMatches={onlyCurrentPageMatches}
+            onToggleOnlyCurrentPage={() => setOnlyCurrentPageMatches((v) => !v)}
+            currentPage={currentPage}
+            flashMatchId={flashMatchId}
+            onLocateMatch={locateMatch}
+            onToggleMatch={(id) =>
+              setMatches((prev) => prev.map((x) => (x.id === id ? { ...x, selected: !x.selected } : x)))
+            }
+            onSelectAll={() =>
+              setMatches((prev) =>
+                prev.map((m) =>
+                  onlyCurrentPageMatches && m.pageIndex !== currentPage ? m : { ...m, selected: true },
+                ),
+              )
+            }
+            onSelectNone={() => setMatches((prev) => prev.map((m) => ({ ...m, selected: false })))}
+            onCensorSelected={censorSelectedMatches}
+            hasBoxes={boxes.length > 0}
+          />
 
           {/* 3. Cajas de censura */}
-          <Card className="space-y-3 p-4">
-            <SectionTitle
-              icon={<SquareDashed className="h-4 w-4" />}
-              title={`3. Cajas de censura (${boxes.length})`}
-              subtitle={`En ${pagesWithBoxes} de ${pdf.pageCount} páginas`}
-            />
-
-            <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="outline" onClick={undoBoxes} disabled={boxHistoryIdx === 0}>
-                <Undo2 className="h-3.5 w-3.5" />
-                Deshacer
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={currentPageBoxes.length === 0}
-                onClick={() => commitBoxes(boxes.filter((b) => b.pageIndex !== currentPage))}
-              >
-                Limpiar pág. {currentPage + 1}
-              </Button>
-              {boxes.length > 0 &&
-                (!confirmClearAll ? (
-                  <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => setConfirmClearAll(true)}>
-                    Borrar todas
-                  </Button>
-                ) : (
-                  <span className="inline-flex items-center gap-1">
-                    <Button size="sm" variant="danger" onClick={() => commitBoxes([])}>
-                      Confirmar
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setConfirmClearAll(false)}>
-                      No
-                    </Button>
-                  </span>
-                ))}
-            </div>
-
-            {selectedBox && (
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-indigo-50 px-2.5 py-2 text-xs text-indigo-900">
-                <span className="truncate font-medium">
-                  Caja seleccionada en pág. {selectedBox.pageIndex + 1}
-                </span>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() =>
-                      commitBoxes(
-                        boxes.map((b) =>
-                          b.id === selectedBox.id
-                            ? { ...b, color: b.color === 'black' ? 'white' : 'black' }
-                            : b,
-                        ),
-                      )
-                    }
-                  >
-                    {selectedBox.color === 'black' ? '■ Negra' : '□ Blanca'}
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7 text-rose-600" onClick={() => handleDeleteBox(selectedBox.id)} aria-label="Eliminar caja seleccionada">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {currentPageBoxes.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No hay cajas en la página {currentPage + 1}. Arrastra sobre el documento para ocultar
-                texto, firmas, fotos o cualquier zona sensible.
-              </p>
-            ) : (
-              <ul className="max-h-48 space-y-1 overflow-y-auto">
-                {currentPageBoxes.map((b, i) => (
-                  <li
-                    key={b.id}
-                    className={cx(
-                      'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs',
-                      selectedBoxId === b.id ? 'border-indigo-400 bg-indigo-50/60' : 'border-slate-200',
-                    )}
-                  >
-                    <span
-                      className={cx(
-                        'h-3.5 w-3.5 shrink-0 rounded-xs',
-                        b.color === 'black' ? 'bg-black' : 'border border-slate-400 bg-white',
-                      )}
-                    />
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 cursor-pointer text-left"
-                      onClick={() => {
-                        setSelectedBoxId(b.id);
-                        setMode('edit');
-                      }}
-                    >
-                      <p className="truncate font-medium text-slate-800">
-                        {i + 1}. {b.label ?? 'Manual'}
-                        {b.matchedText ? ` · ${b.matchedText}` : ''}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        {((b.nw * (pdf.pageSizes[b.pageIndex]?.width ?? 595) * 25.4) / 72).toFixed(1)} ×{' '}
-                        {((b.nh * (pdf.pageSizes[b.pageIndex]?.height ?? 842) * 25.4) / 72).toFixed(1)} mm
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Eliminar caja"
-                      onClick={() => handleDeleteBox(b.id)}
-                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <BoxesPanel
+            totalBoxes={boxes.length}
+            pagesWithBoxes={pagesWithBoxes}
+            pageCount={pdf.pageCount}
+            pageSizes={pdf.pageSizes}
+            currentPage={currentPage}
+            currentPageBoxes={currentPageBoxes}
+            selectedBox={selectedBox}
+            canUndo={boxHistoryIdx > 0}
+            onUndo={undoBoxes}
+            onClearPage={() => commitBoxes(boxes.filter((b) => b.pageIndex !== currentPage))}
+            confirmClearAll={confirmClearAll}
+            setConfirmClearAll={setConfirmClearAll}
+            onClearAll={() => commitBoxes([])}
+            onToggleSelectedColor={() => {
+              if (!selectedBox) return;
+              commitBoxes(
+                boxes.map((b) =>
+                  b.id === selectedBox.id ? { ...b, color: b.color === 'black' ? 'white' : 'black' } : b,
+                ),
+              );
+            }}
+            onDeleteBox={handleDeleteBox}
+            onPickBox={(id) => {
+              setSelectedBoxId(id);
+              setMode('edit');
+            }}
+          />
 
           {/* 4. Exportar */}
           <ExportPanel
@@ -1015,121 +690,23 @@ export function AnonymizeTool({
 
         {/* Visor central (primero en móvil para censurar directamente) */}
         <div className="order-1 min-w-0 space-y-3 xl:order-2">
-          <Card className="flex flex-wrap items-center justify-between gap-2 p-2.5">
-            {/* Navegación de página */}
-            <div className="flex items-center gap-1">
-              <Button size="icon" variant="ghost" disabled={currentPage === 0} onClick={() => goToPage(currentPage - 1)} aria-label="Página anterior">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <form
-                className="flex items-center gap-1 text-xs text-slate-600"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const n = parseInt(pageInput, 10);
-                  if (Number.isFinite(n)) goToPage(n - 1);
-                  else setPageInput(String(currentPage + 1));
-                }}
-              >
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  aria-label="Número de página"
-                  className="h-8 w-10 rounded-md border border-slate-300 text-center font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
-                />
-                <span>/ {pdf.pageCount}</span>
-              </form>
-              <Button size="icon" variant="ghost" disabled={currentPage >= pdf.pageCount - 1} onClick={() => goToPage(currentPage + 1)} aria-label="Página siguiente">
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-
-            {/* Zoom */}
-            <div className="flex items-center gap-0.5">
-              <Button size="icon" variant="ghost" onClick={() => changeZoom(1 / 1.2)} aria-label="Alejar">
-                <ZoomOut className="h-4 w-4" />
-              </Button>
-              <span className="w-12 text-center text-xs font-medium text-slate-600 tabular-nums">
-                {Math.round(effectiveZoom * 100)}%
-              </span>
-              <Button size="icon" variant="ghost" onClick={() => changeZoom(1.2)} aria-label="Acercar">
-                <ZoomIn className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant={fitMode ? 'secondary' : 'ghost'}
-                onClick={() => setFitMode(true)}
-                title="Ajustar al ancho disponible"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Ajustar</span>
-              </Button>
-            </div>
-
-            {/* Modo y color */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="flex rounded-lg bg-slate-100 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setMode('draw')}
-                  className={cx(
-                    'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-                    mode === 'draw' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600',
-                  )}
-                >
-                  <SquareDashed className="h-3.5 w-3.5" />
-                  Censurar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('edit')}
-                  className={cx(
-                    'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-                    mode === 'edit' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600',
-                  )}
-                >
-                  <MousePointer2 className="h-3.5 w-3.5" />
-                  Editar cajas
-                </button>
-              </div>
-
-              <div className="flex rounded-lg border border-slate-200 p-0.5" title="Color de las nuevas cajas">
-                <button
-                  type="button"
-                  aria-label="Cajas negras"
-                  onClick={() => setDrawColor('black')}
-                  className={cx(
-                    'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md',
-                    drawColor === 'black' && 'bg-indigo-100 ring-1 ring-indigo-500',
-                  )}
-                >
-                  <span className="h-3.5 w-3.5 rounded-xs bg-black" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Cajas blancas"
-                  onClick={() => setDrawColor('white')}
-                  className={cx(
-                    'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md',
-                    drawColor === 'white' && 'bg-indigo-100 ring-1 ring-indigo-500',
-                  )}
-                >
-                  <span className="h-3.5 w-3.5 rounded-xs border border-slate-400 bg-white" />
-                </button>
-              </div>
-
-              <Button
-                size="sm"
-                variant={cleanPreview ? 'secondary' : 'ghost'}
-                onClick={() => setCleanPreview((v) => !v)}
-                title="Ocultar contornos y avisos para ver el resultado final"
-              >
-                {cleanPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                <span className="hidden lg:inline">{cleanPreview ? 'Mostrar guías' : 'Vista limpia'}</span>
-              </Button>
-            </div>
-          </Card>
+          <ViewerToolbar
+            currentPage={currentPage}
+            pageCount={pdf.pageCount}
+            pageInput={pageInput}
+            setPageInput={setPageInput}
+            goToPage={goToPage}
+            effectiveZoom={effectiveZoom}
+            onZoom={changeZoom}
+            fitMode={fitMode}
+            onFit={() => setFitMode(true)}
+            mode={mode}
+            setMode={setMode}
+            drawColor={drawColor}
+            setDrawColor={setDrawColor}
+            cleanPreview={cleanPreview}
+            onToggleCleanPreview={() => setCleanPreview((v) => !v)}
+          />
 
           <div
             ref={canvasPaneRef}

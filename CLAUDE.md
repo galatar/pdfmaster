@@ -39,7 +39,7 @@ Un solo test: `npx vitest run src/lib/pii.test.ts` (o `-t "nombre del test"`).
 ## Arquitectura
 
 - `src/App.tsx` — cabecera, pestañas y el flujo entre herramientas: «Seguir trabajando con este PDF» pasa los bytes a otra herramienta con `handleSendTo` sin descargar ni volver a subir. Las tres herramientas siguen montadas para no perder su estado al cambiar de pestaña.
-- `src/tools/` — una herramienta por archivo: `AnonymizeTool`, `MergeTool`, `PagesTool`. `ToolId` y `ToolSharedProps` están en `src/types.ts`. Los paneles que se han ido separando viven en `src/components/` (`anonymize/HiddenDataPanel`, `anonymize/ExportPanel`, `InsertPagesModal`).
+- `src/tools/` — una herramienta por archivo: `AnonymizeTool`, `MergeTool`, `PagesTool`. `ToolId` y `ToolSharedProps` están en `src/types.ts`. Los paneles que se han ido separando viven en `src/components/` (`anonymize/` con un componente por paso de Anonimizar y la barra del visor; `InsertPagesModal`). El estado vive en la herramienta; esos componentes solo pintan y avisan con callbacks.
 - TypeScript tiene activados `noUnusedLocals` y `noUnusedParameters`: el build falla con código sin usar.
 - `src/context/PdfLoaderContext.tsx` — carga de PDFs y el diálogo global de contraseña (`usePdfLoader`).
 - `src/lib/` — el motor, sin React:
