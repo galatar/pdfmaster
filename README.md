@@ -1,169 +1,164 @@
-# PDFMaster · Privacidad y edición de PDFs 100% local
+# PDFMaster · Privacidad y edición de PDFs 100 % local
 
-Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs y añadir, eliminar, rotar, duplicar o reordenar páginas** directamente en tu navegador.
+Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs y organizar sus páginas** (añadir, eliminar, rotar, duplicar o reordenar), todo dentro de tu navegador.
 
-> **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js + pdf-lib + OCR WASM local). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni llamadas a CDNs externos. Para trabajar sin conexión, sirve todos los recursos desde un servidor local; no se necesita ninguna conexión externa durante el uso.
+> **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js, pdf-lib y OCR en WASM). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni CDNs externos. Instalada en tu equipo, funciona sin conexión.
+
+![Captura de PDFMaster](captura-pdfmaster.png)
+
+## Contenido
+
+1. [Qué puedes hacer](#qué-puedes-hacer)
+2. [Instalación paso a paso (Windows, macOS y Linux)](#instalación-paso-a-paso-windows-macos-y-linux)
+3. [Uso diario y actualizaciones](#uso-diario-y-actualizaciones)
+4. [Problemas frecuentes](#problemas-frecuentes)
+5. [Atajos de teclado](#atajos-de-teclado)
+6. [Buenas prácticas y limitaciones](#buenas-prácticas-y-limitaciones)
+7. [Detección de nombres con NER (opcional)](#detección-de-nombres-con-ner-opcional)
+8. [Para desarrolladores](#para-desarrolladores)
 
 ---
 
-## Funciones incluidas
+## Qué puedes hacer
 
-### 1. Anonimizar y censurar PDF
+### 1. Anonimizar y censurar
 
-- **Informe de privacidad del original:** muestra autor, título, asunto, palabras clave, aplicación creadora, productor, fechas, campos personalizados, XMP, anotaciones, campos de formulario, adjuntos y JavaScript antes de limpiar nada.
+**Revisar antes de limpiar.** Un informe de privacidad muestra lo que guarda el original: autor, título, asunto, palabras clave, aplicación creadora, productor, fechas, campos personalizados, XMP, anotaciones, formularios, adjuntos y JavaScript.
 
-- **Limpieza profunda configurable:**
+**Detectar datos personales.** Marca las categorías que quieres buscar (`Nombres`, `Direcciones`, `DNI / NIE`, `Emails`, `Teléfonos`, `IBAN`, `Tarjetas`) y pulsa **«Analizar tipos marcados»**. Las coincidencias se añaden a una lista de revisión; nada se censura hasta que tú lo marcas.
 
-  - Metadatos estándar y personalizados (`Info`) y metadatos **XMP**.
+- **DNI / NIE** con letra de control validada, con o sin puntos y guiones.
+- **IBAN** validado con módulo 97 y longitud por país.
+- **Tarjetas** validadas con el algoritmo de Luhn.
+- **Correos** y **teléfonos** (españoles de 9 cifras e internacionales con `+`).
+- **Términos propios** (nombres, empresas…): ignora mayúsculas y tildes (`José` = `jose`), con palabra completa o parcial.
+- **Nombres de persona** con heurísticas locales: diccionario de nombres y apellidos frecuentes, forma del dato (2–4 palabras capitalizadas, también en MAYÚSCULAS) y etiquetas de contexto (`Titular:`, `Firmado por:`, `Don`/`Doña`, `Sr.`/`Sra.`…). Descarta encabezados (`DATOS PERSONALES`), organismos y lugares (`Ministerio de Hacienda`, empresas `S.L.`/`S.A.`). Un nombre fuera del diccionario solo se propone si va tras una etiqueta o se repite en la página. Opcionalmente, un [modelo NER local](#detección-de-nombres-con-ner-opcional) añade más propuestas.
+- **Direcciones postales**: tipo de vía (`Calle`, `Avda.`, `C/`, `Plaza`…), piso y puerta, código postal con localidad y la línea de lugar y fecha de los documentos oficiales (*«En Sevilla, a 5 de mayo de 2026»*). Cada coincidencia se limita a una línea.
 
-  - Comentarios, notas, resaltados y enlaces (anotaciones).
+**OCR para PDFs escaneados.** Tesseract.js con el modelo de español servido desde tu propio equipo. Puede actuar solo en las páginas sin texto (recomendado) o en todas.
 
-  - Campos de formulario (`AcroForm`) y los valores rellenados.
+**Censurar a mano o con ayuda.**
 
-  - **Siempre eliminados:** archivos adjuntos, JavaScript, acciones automáticas (`OpenAction` / `AA`) y **revisiones anteriores** guardadas de forma incremental (el PDF se reconstruye desde cero en un documento nuevo, sin objetos huérfanos).
+- Cajas negras o blancas dibujadas con ratón o pantalla táctil, opcionalmente con el texto `CENSURADO`.
+- Modo *Editar cajas* para moverlas, redimensionarlas, cambiar su color o borrarlas.
+- *Vista limpia* para ver el resultado final sin contornos ni resaltados.
+- Deshacer y limpieza por página o de todo el documento.
 
-- **Detección automática de datos personales:**
+**Censura irreversible.** Las páginas con cajas se convierten en imagen (150, 200 o 300 ppp, JPEG o PNG) con las cajas quemadas en los píxeles: el texto de debajo desaparece de verdad. Las demás páginas conservan su texto seleccionable, salvo que actives *Aplanar todas las páginas*.
 
-  - **Etiquetas de categoría** (`Nombres`, `Direcciones`, `DNI / NIE`, `Emails`, `Teléfonos`, `IBAN`, `Tarjetas`) para marcar qué buscar; el botón **«Analizar tipos marcados»** recorre todo el documento y añade las coincidencias a la lista de revisión (no censura nada por sí solo) para que marques solo lo que quieras ocultar.
+**Limpieza profunda.** Se pueden quitar metadatos (`Info` y XMP), anotaciones y formularios. Siempre se eliminan adjuntos, JavaScript, acciones automáticas (`OpenAction` / `AA`) y revisiones anteriores, porque el PDF se reconstruye desde cero.
 
-  - **Nombres de personas** con heurísticas locales: diccionario de nombres y apellidos frecuentes en español, forma del dato (2–4 palabras capitalizadas, también en documentos escritos en MAYÚSCULAS) y etiquetas de contexto (`Titular:`, `Firmado por:`, `Nombre y apellidos`, `Don`/`Doña`, `Sr.`/`Sra.`…), siempre dentro de la misma línea. Descarta encabezados y palabras de estructura documental (`DATOS PERSONALES`, `Secretaría General`, `Gestión Tributaria`, ordinales como `Quinta`), entidades y lugares (`Ministerio de Hacienda`, `Universidad de Salamanca`, `Centro de Salud …`, empresas con sufijo `S.L.`/`S.A.`) y nombres de edificios o urbanizaciones sin número. Un nombre que no está en el diccionario solo se propone si va tras una etiqueta (`Contacto: …`) o si se repite en la página.
+**Verificación tras exportar.** El PDF generado se vuelve a abrir y se comprueba que no quedan metadatos, anotaciones, formularios, adjuntos, scripts ni texto extraíble en las páginas aplanadas.
 
-  - **Direcciones postales**: tipo de vía (`Calle`, `Avda.`, `C/`, `Plaza`, `Camino`, `Polígono`…), piso/puerta, **código postal** con localidad, y la línea «lugar y fecha» de los documentos oficiales (*«En Sevilla, a 5 de mayo de 2026»*). Cada coincidencia se limita a una sola línea y las palabras sueltas de edificio/urbanización exigen número o C.P., para no arrastrar párrafos completos.
-
-  - **DNI / NIE** españoles validando la letra de control (`TRWAGMYFPDXBNJZSQVHLCKE`), con o sin puntos/guiones.
-
-  - **IBAN** validado con módulo 97 y longitud por país.
-
-  - **Tarjetas** de crédito/débito validadas con el algoritmo de Luhn.
-
-  - **Correos electrónicos** y **teléfonos** (españoles de 9 dígitos e internacionales con prefijo `+`).
-
-  - **Nombres, apellidos, empresa o cualquier término propio**: ignora mayúsculas y tildes (`José` = `jose`), con opción de palabra completa o parcial.
-
-- **OCR local en español para PDFs escaneados:** utiliza Tesseract.js (WASM) con el modelo `spa` servido desde tu propio equipo (`public/ocr`), sin enviar imágenes a ningún servicio externo. Puede ejecutarse solo en páginas sin capa de texto (recomendado) o en todas.
-
-- **Censura visual manual y asistida:**
-
-  - Dibuja cajas negras o blancas con ratón o pantalla táctil.
-
-  - Modo *Editar cajas* para moverlas, redimensionarlas desde la esquina, cambiar su color o borrarlas (`Supr`, flechas para ajuste fino).
-
-  - Opción de escribir `CENSURADO` dentro de las cajas negras.
-
-  - *Vista limpia* para comprobar el resultado final sin contornos ni resaltados.
-
-  - Historial de deshacer y limpieza por página o global.
-
-- **Censura irreversible (no es un simple rectángulo dibujado encima):** las páginas que contienen cajas se renderizan a alta resolución (150 / 200 / 300 DPI, JPEG o PNG) quemando las cajas en los píxeles. El texto y los vectores ocultos debajo **se destruyen** y no pueden copiarse ni recuperarse. Las páginas sin censuras conservan su texto vectorial seleccionable (salvo que actives *Aplanar todas las páginas*).
-
-- **Verificación independiente tras exportar:** el PDF generado se vuelve a abrir y analizar automáticamente para confirmar que no quedan metadatos, anotaciones, formularios, adjuntos, scripts ni texto extraíble en las páginas aplanadas.
-
-- **PDFs protegidos con contraseña:** pide la contraseña localmente, rechaza contraseñas incorrectas y reconstruye el documento ya descifrado (el resultado no pide contraseña).
+**PDFs con contraseña.** La contraseña se pide en local y el resultado sale ya descifrado.
 
 ### 2. Unir PDFs
 
-- Combina dos o más PDFs arrastrándolos o seleccionándolos.
+- Combina dos o más PDFs arrastrándolos o seleccionándolos, y ordénalos arrastrando o con subir y bajar.
+- Elige páginas de cada archivo con rangos como `1-3, 5` (vacío = todas).
+- Elimina los metadatos del PDF unido (activado por defecto).
 
-- Reordena los archivos arrastrando o con los botones subir/bajar.
+### 3. Organizar páginas
 
-- Selección opcional de páginas por archivo con rangos como `1-3, 5` (vacío = todas).
+- Rejilla de miniaturas fluida incluso con documentos largos; doble clic para verlas en grande.
+- **Eliminar** páginas, **rotar** 90°, **duplicar** y **reordenar** arrastrando (se mueven todas las seleccionadas).
+- **Añadir** páginas de otro PDF (todas o por rango) o **páginas en blanco** (A4, tamaño de la página de referencia o medidas en mm, de 1 a 100 a la vez), al principio, al final, junto a la selección o tras una página concreta con su botón `+`.
+- Selección múltiple con clic, `Ctrl/Cmd`+clic, `Mayús`+clic, invertir o por rango (`1-3, 7`).
+- Deshacer y rehacer completos.
 
-- Opción de eliminar metadatos en el PDF unido (activada por defecto).
+### Pasar de una herramienta a otra
 
-### 3. Añadir o eliminar páginas
-
-- Rejilla visual de miniaturas con carga perezosa y caché (fluida incluso con documentos largos).
-
-- **Eliminar** una o varias páginas (protege contra dejar el PDF vacío).
-
-- **Añadir páginas de otro PDF** (todas o por rango) o **páginas en blanco** (A4 vertical/horizontal, tamaño de la página de referencia o medidas personalizadas en mm, de 1 a 100 a la vez).
-
-- **Insertar donde quieras:** al principio, al final, antes/después de la selección o justo detrás de una página concreta con su botón `+`.
-
-- **Rotar** 90° izquierda/derecha, **duplicar** y **reordenar** arrastrando (si arrastras una página seleccionada, se mueven todas las seleccionadas).
-
-- Selección múltiple: clic, `Ctrl/Cmd`+clic, `Mayús`+clic, invertir o por rango (`1-3, 7`).
-
-- **Deshacer / rehacer** completo y vista previa ampliada con doble clic.
-
-### Flujo entre herramientas
-
-Después de generar cualquier PDF puedes pulsar **«Seguir trabajando con este PDF»** para enviarlo directamente a *Anonimizar*, *Organizar páginas* o *Unir con más* sin tener que guardarlo y volver a subirlo. Además, las tres herramientas conservan su estado al cambiar de pestaña.
+Tras generar un PDF, **«Seguir trabajando con este PDF»** lo envía a *Anonimizar*, *Organizar páginas* o *Unir con más* sin descargarlo ni volver a subirlo. Cada herramienta conserva su estado al cambiar de pestaña. Los originales nunca se sobrescriben: cada resultado se descarga con un nombre nuevo (`_anonimizado`, `_editado`, `_unido`).
 
 ---
 
-## Cómo usarla en tu navegador local
+## Instalación paso a paso (Windows, macOS y Linux)
 
-### Requisitos
+PDFMaster se instala una vez en tu ordenador y luego se abre en el navegador. No hace falta saber programar: basta con copiar unos comandos en una terminal. Los pasos son los mismos en los tres sistemas; donde cambia algo, se indica.
 
-- **Node.js 20.19+** (recomendado **Node 22 LTS**; el repo incluye `.nvmrc`: `nvm use`).
+### Paso 1. Instala Node.js
 
-- Un navegador moderno (Chrome/Edge 110+, Firefox 115+ o Safari 16.4+).
+Node.js es el programa que prepara y sirve la aplicación en tu equipo. Necesitas la versión **22 LTS** (vale cualquiera desde la 20.19).
 
-### Puesta en marcha (desarrollo)
+- **Windows y macOS:** descarga el instalador «LTS» de <https://nodejs.org/es/download> y sigue el asistente con las opciones por defecto.
+- **Linux:** instálalo con `nvm` siguiendo <https://github.com/nvm-sh/nvm#installing-and-updating> y después ejecuta `nvm install 22`. Algunas distribuciones traen versiones antiguas en sus paquetes; si usas el de la tuya, comprueba la versión.
+
+Para comprobarlo, abre una terminal **nueva** (ver paso 3) y escribe:
+
+```bash
+node -v
+```
+
+Debe salir `v22…` (o una versión 20.19 o superior).
+
+### Paso 2. Descarga PDFMaster
+
+- **Sin Git (lo más sencillo):** entra en <https://github.com/galatar/pdfmaster>, pulsa el botón verde **Code** y después **Download ZIP**. Descomprímelo en una carpeta fácil de encontrar, por ejemplo `Documentos/pdfmaster`.
+- **Con Git:** `git clone https://github.com/galatar/pdfmaster.git`
+
+### Paso 3. Abre una terminal dentro de la carpeta
+
+- **Windows:** abre la carpeta `pdfmaster` en el Explorador, haz clic derecho en un hueco vacío y elige **Abrir en Terminal**. En Windows 10, si no aparece, escribe `cmd` en la barra de direcciones del Explorador y pulsa Intro.
+- **macOS:** abre **Terminal** (Aplicaciones › Utilidades), escribe `cd ` (con un espacio al final), arrastra la carpeta `pdfmaster` a la ventana y pulsa Intro.
+- **Linux:** en la mayoría de gestores de archivos, clic derecho dentro de la carpeta › **Abrir en una terminal**.
+
+Los comandos siguientes se escriben en esa terminal, uno a uno, pulsando Intro después de cada uno.
+
+### Paso 4. Instala las dependencias
 
 ```bash
 npm install
-npm run dev
 ```
 
-Abre **<http://localhost:5173>** en tu navegador.
+Tarda uno o dos minutos y necesita conexión a internet. Prepara también el OCR en español (unos 22 MB).
 
-> `npm install` ejecuta automáticamente `scripts/setup-ocr.mjs` (`postinstall`), que copia el worker, el núcleo WASM y el modelo de español a `public/ocr/` (carpeta ignorada en Git, ~22 MB en disco) para que el OCR funcione sin conexión. Si borras esa carpeta, regenérala con `npm run setup:ocr`.
+### Paso 5 (opcional). Descarga el modelo de detección de nombres
 
-### PRO: NER local opcional para nombres
-
-El interruptor **«PRO · NER local para nombres»** complementa las heurísticas con
-[DistilBERT NER multilingüe de Davlan](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl),
-convertido a ONNX cuantizado por [Xenova](https://huggingface.co/Xenova/distilbert-base-multilingual-cased-ner-hrl)
-(revisión `c2a4dbf593c57f47004c5bc2d3770d311aee9c43`, licencia del modelo original AFL-3.0).
-Incluye español y se ejecuta en un Web Worker mediante WASM, sobre el texto del PDF y el OCR
-si está activado. Solo aporta propuestas de **personas**; las direcciones y los demás tipos
-siguen usando las reglas habituales. El modelo fue entrenado con noticias, no con todo tipo de
-PDFs: puede omitir nombres o proponer datos incorrectos. Revisa visualmente todo el documento.
-
-Los pesos (~135 MB) **no están en Git**. Para incorporarlos a tu instalación, ejecuta una vez,
-con conexión y antes de construir la aplicación:
+Solo si quieres usar el interruptor **«PRO · NER local para nombres»** ([qué es](#detección-de-nombres-con-ner-opcional)). Descarga unos 135 MB de Hugging Face y comprueba que el archivo es el correcto:
 
 ```bash
-npm install
-npm run download:ner  # descarga pública de Hugging Face y comprueba el SHA-256 del ONNX
-npm run build
-npm run preview
+npm run download:ner
 ```
 
-El comando de descarga no envía PDFs ni texto del usuario. Si no tienes acceso a Hugging Face,
-puedes copiar desde otra máquina los archivos de esa revisión a
-`public/ner/models/pdfmaster-ner/`: `config.json`, `tokenizer.json`, `tokenizer_config.json`,
-`special_tokens_map.json` y `onnx/model_quantized.onnx`. Los binarios de ejecución se copian a
-`public/ner/wasm/` con `npm install` o `npm run setup:ner`. Vuelve a ejecutar `npm run build`
-tras añadir los pesos para incluirlos en `dist/`. El NER está desactivado por defecto; si se activa
-sin recursos, el análisis informa del error y conserva las coincidencias anteriores.
+Si se corta a mitad, vuelve a ejecutarlo: empieza de nuevo. Puedes dejarlo para más adelante; en ese caso, repite después el paso 6.
 
-Durante el uso, el modelo y el motor solo se cargan desde el servidor de la propia aplicación:
-no hay CDN ni descarga automática de modelos. Para garantizar uso sin conexión, sirve `dist/`
-**localmente** con todos los recursos; simplemente abrir una web remota y desconectar después
-no garantiza que el navegador haya guardado los recursos cargados bajo demanda. El análisis puede
-ser lento y consumir memoria. Si algún fragmento no se puede alinear con seguridad, se avisa y
-se omite del NER; hay que revisarlo manualmente. Ningún detector sustituye la revisión humana.
-
-### Versión de producción (recomendada para uso habitual)
+### Paso 6. Prepara la aplicación
 
 ```bash
 npm run build
+```
+
+### Paso 7. Ábrela
+
+```bash
 npm run preview
 ```
 
-Abre **<http://localhost:4173>**.
+Abre **<http://localhost:4173>** en tu navegador (Chrome/Edge 110+, Firefox 115+ o Safari 16.4+). La aplicación funciona mientras la terminal siga abierta; para pararla, pulsa `Ctrl + C` o cierra la terminal.
 
-También puedes servir la carpeta `dist/` generada con cualquier servidor estático local, por ejemplo:
+---
 
-```bash
-python3 -m http.server 8080 --directory dist
-# abre http://localhost:8080
-```
+## Uso diario y actualizaciones
 
-> **Importante:** sirve la aplicación por `http://localhost` en lugar de abrir `dist/index.html` con doble clic (`file://`), ya que los navegadores bloquean los *Web Workers* (PDF.js y OCR) bajo `file://` por seguridad. Si sirves `dist/` desde tu propio equipo, toda la edición puede funcionar sin conexión externa.
+**Cada vez que quieras usarla**, abre una terminal en la carpeta ([paso 3](#paso-3-abre-una-terminal-dentro-de-la-carpeta)), ejecuta `npm run preview` y entra en <http://localhost:4173>. No necesita conexión a internet.
+
+**Para actualizar a una versión nueva:**
+
+1. Descarga de nuevo el ZIP y sustituye la carpeta, o ejecuta `git pull` si usaste Git. Si tenías el modelo de nombres, copia antes `public/ner/models/` de la carpeta antigua a la nueva para no volver a descargarlo.
+2. Repite los pasos 4 y 6 (`npm install` y `npm run build`).
+
+---
+
+## Problemas frecuentes
+
+- **Error *Failed to resolve import* o *Cannot find module* tras actualizar:** falta instalar dependencias nuevas. Ejecuta `npm install` y vuelve a intentarlo.
+- **«node» o «npm» no se reconoce como un comando:** cierra la terminal y abre una nueva después de instalar Node.js. En Windows, si sigue fallando, reinicia el ordenador.
+- **Windows: «la ejecución de scripts está deshabilitada en este sistema»** (PowerShell): usa la terminal clásica escribiendo `cmd` en la barra de direcciones del Explorador, o ejecuta una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y confirma.
+- **No funciona al abrir `dist/index.html` con doble clic:** es normal. Los navegadores bloquean los *Web Workers* (PDF.js y OCR) en archivos abiertos con `file://`. Ábrela siempre con `npm run preview`.
+- **El puerto 4173 está ocupado:** la terminal indicará otra dirección (por ejemplo `http://localhost:4174`); usa esa.
+- **El NER da error al analizar:** falta el modelo o quedó a medias. Ejecuta `npm run download:ner` y después `npm run build`.
+
+> `npm run preview` también deja la aplicación accesible desde otros dispositivos de tu red local (por ejemplo, el móvil en la misma wifi). Cada dispositivo procesa los PDFs en su propio navegador: ningún archivo pasa por tu ordenador ni por internet.
 
 ---
 
@@ -181,57 +176,89 @@ python3 -m http.server 8080 --directory dist
 
 ---
 
-## Pruebas y calidad
+## Buenas prácticas y limitaciones
 
-```bash
-npm test        # 24 tests unitarios y de integración con Vitest
-npm run build   # Comprobación estricta de TypeScript + build de Vite
-```
-
-La batería de tests genera PDFs reales en memoria y comprueba:
-
-- Validadores de DNI/NIE, IBAN (módulo 97), tarjetas (Luhn), teléfonos, emails y términos con tildes.
-
-- Reglas tolerantes a errores típicos de OCR (`Z`→`7`, `@`→`O`) sin cruzar saltos de línea.
-
-- Localización geométrica exacta en páginas normales y rotadas 90°, y cobertura completa de los *bounding boxes* OCR.
-
-- Unión de documentos, rangos, eliminación, inserción entre orígenes, páginas en blanco, duplicados independientes y rotaciones.
-
-- Anonimización de extremo a extremo con renderizado real en canvas: comprobación de píxeles negros opacos en las zonas censuradas, conservación del contenido no censurado, ausencia de texto extraíble en páginas aplanadas y borrado de metadatos, XMP, comentarios, formularios, adjuntos, JavaScript e historial incremental.
-
-- PDFs cifrados (Standard Security Handler R=3): petición de contraseña, rechazo de contraseña errónea y reconstrucción descifrada.
+- **Revisa siempre el resultado** con *Vista limpia* antes de compartirlo. Ningún detector es infalible: firmas manuscritas, fotos, sellos, logotipos o texto muy deteriorado pueden necesitar cajas manuales.
+- En documentos escaneados, el OCR puede confundir caracteres (`0`/`O`, `1`/`I`). En modo OCR se aplican reglas tolerantes para no perder candidatos, pero conviene confirmar las coincidencias antes de censurar.
+- Las páginas censuradas (y todas, si activas *Aplanar todas las páginas*) pasan a ser imagen: su texto deja de poder seleccionarse o buscarse. Es el precio de que lo censurado no se pueda recuperar.
+- Los PDFs con contraseña se reconstruyen como imagen una vez descifrados por PDF.js, porque `pdf-lib` no descifra el contenido por sí mismo.
 
 ---
 
-## Buenas prácticas y limitaciones conocidas
+## Detección de nombres con NER (opcional)
 
-- **Revisa siempre visualmente el resultado** con *Vista limpia* antes de compartirlo. Ningún detector automático es infalible: firmas manuscritas, fotografías de personas, sellos, logotipos o texto muy deteriorado pueden requerir cajas manuales.
+El interruptor **«PRO · NER local para nombres»** complementa las heurísticas con
+[DistilBERT NER multilingüe de Davlan](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl),
+convertido a ONNX cuantizado por [Xenova](https://huggingface.co/Xenova/distilbert-base-multilingual-cased-ner-hrl)
+(revisión `c2a4dbf593c57f47004c5bc2d3770d311aee9c43`, licencia del modelo original AFL-3.0).
+Incluye español y se ejecuta en un Web Worker mediante WASM, sobre el texto del PDF y el del OCR
+si está activado. Está desactivado por defecto.
 
-- En documentos escaneados, el OCR puede confundir caracteres (por ejemplo `0`/`O` o `1`/`I`). En modo OCR se aplican reglas tolerantes para no pasar por alto candidatos, pero conviene confirmar las coincidencias marcadas antes de censurar.
+**Qué esperar.** Solo propone **personas**; direcciones y demás tipos siguen con las reglas
+habituales. El modelo se entrenó con noticias, no con todo tipo de PDFs: puede omitir nombres o
+proponer datos incorrectos. El análisis puede ser lento y consumir memoria. Si un fragmento no se
+puede alinear con seguridad con el texto, se avisa y se omite, y hay que revisarlo a mano. Ningún
+detector sustituye la revisión humana.
 
-- Las páginas con cajas de censura (y todas si activas *Aplanar todas las páginas*) se convierten en imagen: su texto deja de ser seleccionable ni buscable, a cambio de garantizar que lo censurado no pueda recuperarse. El resto de páginas conserva su texto vectorial.
+**Instalación del modelo.** Los pesos (~135 MB) no están en Git: se instalan con
+`npm run download:ner` ([paso 5](#paso-5-opcional-descarga-el-modelo-de-detección-de-nombres)),
+que no envía PDFs ni texto del usuario y comprueba el SHA-256 del ONNX. Después hay que repetir
+`npm run build` para incluirlos en `dist/`. Si se activa sin el modelo, el análisis informa del
+error y conserva las coincidencias anteriores.
 
-- Los PDFs cifrados con contraseña se procesan reconstruyendo sus páginas a imagen una vez descifrados por PDF.js, ya que `pdf-lib` no descifra corrientes de contenido por sí mismo.
+**Sin acceso a Hugging Face.** Copia desde otra máquina los archivos de esa revisión a
+`public/ner/models/pdfmaster-ner/`: `config.json`, `tokenizer.json`, `tokenizer_config.json`,
+`special_tokens_map.json` y `onnx/model_quantized.onnx`. El motor WASM se copia a
+`public/ner/wasm/` con `npm install` o `npm run setup:ner`.
 
-- Los archivos originales **nunca se sobrescriben**: cada operación genera un PDF nuevo que se descarga con un nombre distinto (`_anonimizado`, `_editado`, `_unido`).
+**Privacidad.** El modelo y el motor solo se cargan desde el servidor de la propia aplicación:
+no hay CDN ni descargas automáticas. Para garantizar el uso sin conexión, sirve `dist/` desde tu
+equipo; abrir una web remota y desconectar después no asegura que el navegador haya guardado los
+recursos que se cargan bajo demanda.
 
-## Estructura del proyecto
+---
+
+## Para desarrolladores
+
+### Comandos
+
+```bash
+nvm use          # versión de .nvmrc (Node 22)
+npm install      # también copia los recursos de OCR y NER (postinstall)
+npm run dev      # http://localhost:5173, con recarga en caliente
+npm test         # tests con Vitest
+npm run build    # comprobación estricta de TypeScript + build de Vite
+```
+
+`npm install` ejecuta `scripts/setup-ocr.mjs` y `scripts/setup-ner.mjs`, que copian a
+`public/ocr/` y `public/ner/wasm/` los recursos locales (carpetas ignoradas en Git). Si las
+borras, regénéralas con `npm run setup:ocr` y `npm run setup:ner`. Para servir `dist/` con otro
+servidor estático: `python3 -m http.server 8080 --directory dist` (en Windows, `python`).
+
+### Tests
+
+Los tests generan PDFs reales en memoria y comprueban:
+
+- Validadores de DNI/NIE, IBAN, tarjetas, teléfonos, correos y términos con tildes, y las reglas tolerantes a errores de OCR (`Z`→`7`, `@`→`O`) sin cruzar saltos de línea.
+- Localización geométrica exacta en páginas normales y giradas 90°, y cobertura de las cajas del OCR.
+- Alineación del NER con el texto: offsets UTF-16, entidades consecutivas, textos largos y rechazo de tokens que no encajan.
+- Unir, rangos, eliminar, insertar entre orígenes, páginas en blanco, duplicados y rotaciones.
+- Anonimización de extremo a extremo con renderizado real: píxeles negros en las zonas censuradas, contenido intacto en el resto, ningún texto extraíble en páginas aplanadas y borrado de metadatos, XMP, comentarios, formularios, adjuntos, JavaScript e historial incremental.
+- PDFs cifrados: petición de contraseña, rechazo de la incorrecta y reconstrucción descifrada.
+
+### Estructura
 
 ```
 src/
-├── components/        # UI reutilizable, visor interactivo de censura, miniaturas, informes
-├── context/           # Carga segura de PDFs y diálogo global de contraseña
-├── lib/               # Motor PDF (pdf-lib + PDF.js), seguridad, geometría, PII y OCR local
-├── test-utils/        # Generadores autocontenidos de fixtures cifrados e incrementales
+├── components/        # UI reutilizable, visor de censura, miniaturas, informes
+├── context/           # Carga de PDFs y diálogo global de contraseña
+├── lib/               # Motor sin React: PDF (pdf-lib + PDF.js), seguridad, geometría, PII, OCR y NER
+├── test-utils/        # Generadores de fixtures cifrados e incrementales
 ├── tools/             # AnonymizeTool, MergeTool y PagesTool
 ├── App.tsx            # Navegación y flujo entre herramientas
 └── main.tsx
 scripts/
-└── setup-ocr.mjs      # Copia local de recursos OCR tras npm install
+├── setup-ocr.mjs      # Copia local de los recursos OCR tras npm install
+├── setup-ner.mjs      # Copia local del motor WASM del NER tras npm install
+└── download-ner.mjs   # Descarga explícita de los pesos del NER (npm run download:ner)
 ```
-
-<br />
-
-![1.00](captura-pdfmaster.png)
-
