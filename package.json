@@ -5,9 +5,9 @@
   "type": "module",
   "description": "Herramienta 100% local en tu navegador para anonimizar, unir, añadir y eliminar páginas de PDFs sin subir archivos a internet.",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "node scripts/setup-ocr.mjs && node scripts/setup-ner.mjs",

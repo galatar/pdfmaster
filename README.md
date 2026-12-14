@@ -225,7 +225,8 @@ recursos que se cargan bajo demanda.
 ```bash
 nvm use          # versión de .nvmrc (Node 22)
 npm install      # también copia los recursos de OCR y NER (postinstall)
-npm run dev      # http://localhost:5173, con recarga en caliente
+npm run dev      # http://localhost:5173, con recarga en caliente (solo este equipo;
+                 # para abrirlo a la red local: npm run dev -- --host)
 npm test         # tests con Vitest
 npm run build    # comprobación estricta de TypeScript + build de Vite
 ```

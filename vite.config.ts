@@ -15,15 +15,18 @@ export default defineConfig({
         ]
       : [],
   },
+  // Desarrollo solo en este equipo: el servidor de Vite sirve también el código fuente.
+  // Para probar desde el móvil: `npm run dev -- --host`.
   server: {
-    host: '0.0.0.0',
+    host: 'localhost',
     port: 5173,
-    allowedHosts: true,
   },
+  // La vista previa sí se abre a la red local (solo sirve la app ya construida), para
+  // usarla desde otros dispositivos. Sin `allowedHosts: true`: Vite solo acepta localhost
+  // y direcciones IP, que es la protección contra DNS rebinding.
   preview: {
     host: '0.0.0.0',
     port: 4173,
-    allowedHosts: true,
   },
   worker: { format: 'es' },
   build: {
