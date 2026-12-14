@@ -1,4 +1,13 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFObject, type PDFPage } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRef,
+  PDFStream,
+  type PDFObject,
+  type PDFPage,
+} from 'pdf-lib';
 import type { PDFDocumentProxy } from './pdfjs';
 import type { MetadataEntry, PrivacyReport } from '../types';
 
@@ -265,4 +274,49 @@ export function stripPageHiddenData(
   } else {
     node.set(PDFName.of('Annots'), node.context.obj(kept));
   }
+}
+
+/**
+ * Objetos del documento que no se alcanzan desde el trailer (catálogo, Info…). pdf-lib
+ * guarda en el archivo TODOS los objetos de su contexto, estén referenciados o no: una
+ * página sustituida, una anotación quitada o el valor de un campo de formulario borrado
+ * seguirían dentro del PDF como objetos huérfanos, recuperables con cualquier editor.
+ */
+export function findUnreachableObjects(doc: PDFDocument): PDFRef[] {
+  const { context } = doc;
+  const reached = new Set<string>();
+  const pending: PDFObject[] = [];
+  const { Root, Info, Encrypt, ID } = context.trailerInfo;
+  for (const entry of [Root, Info, Encrypt, ID]) if (entry) pending.push(entry);
+
+  while (pending.length > 0) {
+    const obj = pending.pop()!;
+    if (obj instanceof PDFRef) {
+      if (reached.has(obj.tag)) continue;
+      reached.add(obj.tag);
+      const target = context.lookup(obj);
+      if (target) pending.push(target);
+    } else if (obj instanceof PDFDict) {
+      for (const [, value] of obj.entries()) pending.push(value);
+    } else if (obj instanceof PDFArray) {
+      for (let i = 0; i < obj.size(); i++) pending.push(obj.get(i));
+    } else if (obj instanceof PDFStream) {
+      pending.push(obj.dict);
+    }
+  }
+
+  return context
+    .enumerateIndirectObjects()
+    .filter(([ref]) => !reached.has(ref.tag))
+    .map(([ref]) => ref);
+}
+
+/**
+ * Borra del documento todos los objetos huérfanos. Llamar justo antes de `save()` y después
+ * de `flush()`, para que las imágenes y fuentes pendientes ya estén incrustadas.
+ */
+export function removeUnreachableObjects(doc: PDFDocument): number {
+  const orphans = findUnreachableObjects(doc);
+  for (const ref of orphans) doc.context.delete(ref);
+  return orphans.length;
 }

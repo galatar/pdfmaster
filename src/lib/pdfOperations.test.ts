@@ -12,6 +12,7 @@ import {
   rgb,
 } from 'pdf-lib';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
+import { inflateSync } from 'node:zlib';
 import {
   anonymizePdf,
   buildDocumentFromItems,
@@ -19,6 +20,7 @@ import {
   createPageItems,
   loadPdf,
   mergePdfs,
+  verifyAnonymized,
   type CanvasLike,
 } from './pdfOperations';
 import { openPdfjs } from './pdfjs';
@@ -45,6 +47,41 @@ async function extractPagesText(bytes: Uint8Array): Promise<string[]> {
 
 function bytesToLatin1(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('latin1');
+}
+
+/**
+ * Bytes del archivo más el contenido descomprimido de todos sus flujos (Flate), incluidos
+ * los object streams. Buscar en los bytes crudos no basta: pdf-lib comprime casi todo.
+ */
+function decodedPdf(bytes: Uint8Array): string {
+  const raw = Buffer.from(bytes);
+  const latin1 = raw.toString('latin1');
+  const parts = [latin1];
+  const re = /stream\r?\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(latin1)) !== null) {
+    const start = m.index + m[0].length;
+    const end = latin1.indexOf('endstream', start);
+    if (end < 0) break;
+    try {
+      parts.push(inflateSync(raw.subarray(start, end)).toString('latin1'));
+    } catch {
+      // Flujo sin comprimir o con otro filtro (p. ej. JPEG)
+    }
+  }
+  return parts.join('\n');
+}
+
+/**
+ * ¿Aparece el texto en el PDF? Como cadena literal o en hexadecimal, tanto en Latin-1
+ * (texto de página) como en UTF-16BE (metadatos y campos, como los escribe pdf-lib).
+ */
+function pdfContains(decoded: string, text: string): boolean {
+  const latin1Hex = Buffer.from(text, 'latin1').toString('hex');
+  const utf16Hex = [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  return [text, latin1Hex, utf16Hex].some(
+    (needle) => decoded.includes(needle) || decoded.includes(needle.toUpperCase()),
+  );
 }
 
 async function makeSensitivePdf(): Promise<Uint8Array> {
@@ -340,6 +377,7 @@ describe('Anonimización y censura irreversible', () => {
     expect(verification.hasXmp).toBe(false);
     expect(verification.rasterizedPages).toEqual([0]);
     expect(verification.residualTextOnRasterizedPages).toBe(false);
+    expect(verification.orphanObjectCount).toBe(0);
 
     // Las páginas 2 y 3 NO se aplanan: conservan su texto seleccionable
     const texts = await extractPagesText(bytes);
@@ -347,8 +385,10 @@ describe('Anonimización y censura irreversible', () => {
     expect(texts[1]).toContain('PAGINA_DOS_TEXTO_PUBLICO');
     expect(texts[2]).toContain('PAGINA_TRES_ANEXO');
 
-    // Ningún dato oculto sobrevive en los bytes del archivo resultante
-    const rawOut = bytesToLatin1(bytes);
+    // Ningún dato oculto ni censurado sobrevive en el archivo resultante, ni siquiera como
+    // objeto huérfano dentro de un flujo comprimido.
+    const decodedIn = decodedPdf(await makeSensitivePdf());
+    const decodedOut = decodedPdf(bytes);
     for (const secret of [
       'SECRETO_ADJUNTO_12345',
       'Comentario interno',
@@ -356,9 +396,17 @@ describe('Anonimización y censura irreversible', () => {
       'Historial Privado',
       'notas_internas',
       'app.alert',
+      'Dra. Secreta Lopez',
+      'Paciente: Maria Jose Alvarez',
+      'DNI: 12345678Z',
+      'maria.alvarez@correo.es',
+      'ES91 2100 0418 4502 0005 1332',
     ]) {
-      expect(rawOut.includes(secret)).toBe(false);
+      // Control: el método de búsqueda sí encuentra cada dato en el original
+      expect(pdfContains(decodedIn, secret), `original: ${secret}`).toBe(true);
+      expect(pdfContains(decodedOut, secret), `salida: ${secret}`).toBe(false);
     }
+    expect(pdfContains(decodedOut, 'PAGINA_DOS_TEXTO_PUBLICO')).toBe(true);
 
     // Comprobación visual de píxeles: dentro de la caja del DNI debe ser negro opaco,
     // mientras que el título superior sigue renderizado (texto oscuro sobre blanco).
@@ -417,12 +465,20 @@ describe('Anonimización y censura irreversible', () => {
       },
       { createCanvas: nodeCanvasFactory },
     );
-    const rawAfter = bytesToLatin1(bytes);
-    expect(rawAfter.includes('AUTOR')).toBe(false);
-    expect(rawAfter.includes('VIEJO')).toBe(false);
-    expect(rawAfter.includes('Titulo Viejo')).toBe(false);
+    const decodedAfter = decodedPdf(bytes);
+    expect(pdfContains(decodedAfter, 'AUTOR')).toBe(false);
+    expect(pdfContains(decodedAfter, 'VIEJO')).toBe(false);
+    expect(pdfContains(decodedAfter, 'Titulo Viejo')).toBe(false);
     const texts = await extractPagesText(bytes);
     expect(texts[0]).toContain('TEXTO_DE_LA_REVISION_NUEVA');
+  });
+
+  it('la verificación detecta objetos huérfanos que no cuelgan del documento', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    doc.context.register(PDFString.of('DATO_HUERFANO_SECRETO'));
+    const verification = await verifyAnonymized(await doc.save(), []);
+    expect(verification.orphanObjectCount).toBeGreaterThan(0);
   });
 
   it('gestiona PDFs protegidos con contraseña mediante reconstrucción descifrada', async () => {

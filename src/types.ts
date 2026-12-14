@@ -97,4 +97,6 @@ export interface AnonymizeVerification {
   hasXmp: boolean;
   rasterizedPages: number[];
   residualTextOnRasterizedPages: boolean;
+  /** Objetos guardados en el archivo que no cuelgan del documento (deben ser 0). */
+  orphanObjectCount: number;
 }

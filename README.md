@@ -48,7 +48,7 @@ Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs 
 
 **Limpieza profunda.** Se pueden quitar metadatos (`Info` y XMP), anotaciones y formularios. Siempre se eliminan adjuntos, JavaScript, acciones automáticas (`OpenAction` / `AA`) y revisiones anteriores, porque el PDF se reconstruye desde cero.
 
-**Verificación tras exportar.** El PDF generado se vuelve a abrir y se comprueba que no quedan metadatos, anotaciones, formularios, adjuntos, scripts ni texto extraíble en las páginas aplanadas.
+**Verificación tras exportar.** El PDF generado se vuelve a abrir y se comprueba que no quedan metadatos, anotaciones, formularios, adjuntos, scripts, texto extraíble en las páginas aplanadas ni objetos huérfanos (restos que ya no forman parte del documento pero seguirían dentro del archivo).
 
 **PDFs con contraseña.** La contraseña se pide en local y el resultado sale ya descifrado.
 
@@ -243,7 +243,7 @@ Los tests generan PDFs reales en memoria y comprueban:
 - Localización geométrica exacta en páginas normales y giradas 90°, y cobertura de las cajas del OCR.
 - Alineación del NER con el texto: offsets UTF-16, entidades consecutivas, textos largos y rechazo de tokens que no encajan.
 - Unir, rangos, eliminar, insertar entre orígenes, páginas en blanco, duplicados y rotaciones.
-- Anonimización de extremo a extremo con renderizado real: píxeles negros en las zonas censuradas, contenido intacto en el resto, ningún texto extraíble en páginas aplanadas y borrado de metadatos, XMP, comentarios, formularios, adjuntos, JavaScript e historial incremental.
+- Anonimización de extremo a extremo con renderizado real: píxeles negros en las zonas censuradas, contenido intacto en el resto, ningún texto extraíble en páginas aplanadas y borrado de metadatos, XMP, comentarios, formularios, adjuntos, JavaScript e historial incremental. Los datos se buscan también dentro de los flujos descomprimidos, y la verificación detecta objetos huérfanos.
 - PDFs cifrados: petición de contraseña, rechazo de la incorrecta y reconstrucción descifrada.
 
 ### Estructura

@@ -1522,9 +1522,15 @@ export function AnonymizeTool({ onSendTo, incoming }: ToolSharedProps) {
               }
             />
             <VerificationItem
-              ok
-              label="Historial de revisiones"
-              value="Reconstruido desde cero (sin objetos huérfanos)"
+              ok={result.verification.orphanObjectCount === 0}
+              label="Restos ocultos en el archivo"
+              value={
+                result.verification.orphanObjectCount === 0
+                  ? 'Reconstruido desde cero: sin historial ni objetos huérfanos'
+                  : Number.isFinite(result.verification.orphanObjectCount)
+                    ? `${result.verification.orphanObjectCount} objetos huérfanos: no compartas este PDF`
+                    : 'No se pudo comprobar el archivo: no compartas este PDF'
+              }
             />
           </div>
           {matches.length > 0 && (

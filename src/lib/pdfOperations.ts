@@ -1,8 +1,10 @@
-import { PDFDocument, PDFName, degrees } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFStream, degrees } from 'pdf-lib';
 import { openPdfjs, pdfjsLib, type PDFPageProxy } from './pdfjs';
 import {
   copyStandardMetadata,
+  findUnreachableObjects,
   inspectPdf,
+  removeUnreachableObjects,
   scrubMetadata,
   stripPageHiddenData,
 } from './pdfSecurity';
@@ -372,6 +374,18 @@ export async function buildDocumentFromItems(
     }
   }
 
+  return saveWithoutOrphans(out);
+}
+
+/**
+ * Guarda el documento tras borrar los objetos que ya no cuelgan de él. pdf-lib escribe
+ * todos los objetos de su contexto, y sin este paso una página sustituida, una anotación
+ * quitada o un campo de formulario borrado seguirían dentro del archivo.
+ */
+async function saveWithoutOrphans(out: PDFDocument): Promise<Uint8Array> {
+  // Incrusta antes las imágenes y fuentes pendientes: hasta entonces sus objetos no existen.
+  await out.flush();
+  removeUnreachableObjects(out);
   return out.save({
     useObjectStreams: true,
     addDefaultPage: false,
@@ -441,8 +455,8 @@ export async function anonymizePdf(
 
   if (pdf.libDoc) {
     // Copiar únicamente las páginas que NO se van a rasterizar, preservando posiciones.
-    // Copiamos todas primero y sustituimos las rasterizadas; al guardar, pdf-lib solo
-    // serializa los objetos alcanzables desde las páginas finales (borrado total del texto censurado).
+    // Copiamos todas primero y sustituimos las rasterizadas. Las páginas sustituidas quedan
+    // como objetos huérfanos en el contexto: saveWithoutOrphans las borra antes de guardar.
     const allIndices = Array.from({ length: total }, (_, i) => i);
     const copied = await out.copyPages(pdf.libDoc, allIndices);
     for (const p of copied) out.addPage(p);
@@ -492,11 +506,7 @@ export async function anonymizePdf(
     copyStandardMetadata(pdf.libDoc, out);
   }
 
-  const bytes = await out.save({
-    useObjectStreams: true,
-    addDefaultPage: false,
-    updateFieldAppearances: false,
-  });
+  const bytes = await saveWithoutOrphans(out);
   const verification = await verifyAnonymized(bytes, rasterizedPages);
   return { bytes, verification };
 }
@@ -518,6 +528,8 @@ export async function verifyAnonymized(
   }
 
   const report = await inspectPdf(pdfjsDoc, libDoc);
+  // Si pdf-lib no puede releer el archivo, no se puede garantizar que esté limpio.
+  const orphanObjectCount = libDoc ? countStoredOrphans(libDoc) : Number.POSITIVE_INFINITY;
   let residualTextOnRasterizedPages = false;
 
   for (const pageIndex of rasterizedPages) {
@@ -542,5 +554,19 @@ export async function verifyAnonymized(
     hasXmp: report.hasXmp,
     rasterizedPages,
     residualTextOnRasterizedPages,
+    orphanObjectCount,
   };
+}
+
+/**
+ * Huérfanos de un PDF ya guardado. Los object streams y las tablas xref en flujo son
+ * contenedores del propio formato: no cuelgan del catálogo, pero no son contenido.
+ */
+function countStoredOrphans(doc: PDFDocument): number {
+  return findUnreachableObjects(doc).filter((ref) => {
+    const obj = doc.context.lookup(ref);
+    const dict = obj instanceof PDFStream ? obj.dict : obj instanceof PDFDict ? obj : undefined;
+    const type = dict?.get(PDFName.of('Type'));
+    return type !== PDFName.of('ObjStm') && type !== PDFName.of('XRef');
+  }).length;
 }
