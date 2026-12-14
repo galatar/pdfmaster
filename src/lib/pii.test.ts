@@ -190,6 +190,86 @@ describe('Heurísticas de nombres de persona y direcciones postales', () => {
       expect(text.slice(m.start, m.end)).toBe(m.text);
     }
   });
+
+  it('no marca encabezados, cargos ni nombres de organismos y empresas', () => {
+    const headers = [
+      'DATOS PERSONALES',
+      'Secretaría General',
+      'Área de Gestión Tributaria',
+      'Parte Demandada',
+      'Centro de Salud San Andrés',
+      'Hospital Universitario Virgen del Rocío',
+      'Instalaciones García SL',
+      'Grupo Santander Central Hispano',
+      'Real Federación Española de Fútbol',
+      'Dirección General de Tráfico',
+      'Juzgado de lo Social número 3',
+      'Cláusula Primera',
+      'TOTAL DEVENGADO',
+      'Líquido a percibir',
+    ];
+    for (const header of headers) {
+      expect([header, texts(header)]).toEqual([header, []]);
+    }
+  });
+
+  it('no arrastra líneas de texto al detectar una dirección', () => {
+    const text = [
+      'Domicilio: Avenida de la Constitución 45.',
+      '',
+      'SEGUNDA. Duración',
+      'El presente contrato tendrá una duración de un año.',
+    ].join('\n');
+    expect(texts(text)).toEqual([['address', 'Avenida de la Constitución 45']]);
+  });
+
+  it('separa nombres de columnas de firma distintas y evita el «nombre» de un edificio', () => {
+    const text = [
+      'El Arrendador                    El Arrendatario',
+      'Antonio Rivera Cruz              Lucía Márquez Soto',
+      '',
+      'Comunidad de Propietarios Edificio Los Álamos',
+      'Urbanización Las Palmeras',
+    ].join('\n');
+    expect(texts(text)).toEqual([
+      ['name', 'Antonio Rivera Cruz'],
+      ['name', 'Lucía Márquez Soto'],
+    ]);
+  });
+
+  it('no confunde la etiqueta con el encabezado del párrafo siguiente', () => {
+    const text =
+      'Los gastos correrán a cargo del arrendatario.\n\nQUINTA. Jurisdicción\nPara cualquier conflicto serán competentes los Juzgados.';
+    expect(texts(text)).toEqual([]);
+  });
+
+  it('detecta nombres con partículas y no confunde santos ni topónimos', () => {
+    expect(texts('Firmado por María de los Ángeles Soto')).toEqual([
+      ['name', 'María de los Ángeles Soto'],
+    ]);
+    expect(texts('Juan de Dios Molina firmó.')).toEqual([['name', 'Juan de Dios Molina']]);
+    expect(texts('Ana de la Fuente firmó el contrato.')).toEqual([['name', 'Ana de la Fuente']]);
+    for (const place of [
+      'San Sebastián',
+      'Santa María',
+      'Santiago de Compostela',
+      'Santa Cruz de Tenerife',
+      'El Puerto de Santa María',
+      'Las Palmas de Gran Canaria',
+    ]) {
+      expect([place, texts(place)]).toEqual([place, []]);
+    }
+  });
+
+  it('acepta nombres fuera del diccionario si se repiten o van tras una etiqueta', () => {
+    expect(texts('John Smith firmó.\nJohn Smith dirige la sociedad.')).toEqual([
+      ['name', 'John Smith'],
+      ['name', 'John Smith'],
+    ]);
+    expect(texts('Contacto: John Smith')).toEqual([['name', 'John Smith']]);
+    // Una única mención suelta y sin diccionario no basta: demasiado ambigua.
+    expect(texts('El Sr. Kowalski llegó tarde.')).toEqual([]);
+  });
 });
 
 describe('parsePageRange', () => {
