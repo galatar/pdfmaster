@@ -1,0 +1,2 @@
+# Los .bat de Windows necesitan finales de línea CRLF: con LF, cmd se lía con las etiquetas.
+*.bat text eol=crlf

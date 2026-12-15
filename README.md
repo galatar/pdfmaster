@@ -96,6 +96,8 @@ Debe salir `v22…` (o una versión 20.19 o superior).
 - **Sin Git (lo más sencillo):** entra en <https://github.com/galatar/pdfmaster>, pulsa el botón verde **Code** y después **Download ZIP**. Descomprímelo en una carpeta fácil de encontrar, por ejemplo `Documentos/pdfmaster`.
 - **Con Git:** `git clone https://github.com/galatar/pdfmaster.git`
 
+> **Atajo en Windows:** con Node.js instalado, puedes saltarte los pasos 3 a 7. Haz doble clic en **`Abrir PDFMaster.bat`** dentro de la carpeta: instala, prepara y abre la aplicación él solo. El modelo de nombres (paso 5) se descarga aparte desde la terminal, cuando quieras; la próxima vez que abras el lanzador, preparará la app de nuevo para incluirlo.
+
 ### Paso 3. Abre una terminal dentro de la carpeta
 
 - **Windows:** abre la carpeta `pdfmaster` en el Explorador, haz clic derecho en un hueco vacío y elige **Abrir en Terminal**. En Windows 10, si no aparece, escribe `cmd` en la barra de direcciones del Explorador y pulsa Intro.
@@ -140,7 +142,11 @@ Abre **<http://localhost:4173>** en tu navegador (Chrome/Edge 110+, Firefox 115+
 
 ## Uso diario y actualizaciones
 
-**Cada vez que quieras usarla**, abre una terminal en la carpeta ([paso 3](#paso-3-abre-una-terminal-dentro-de-la-carpeta)), ejecuta `npm run preview` y entra en <http://localhost:4173>. No necesita conexión a internet.
+**En Windows, con doble clic.** Abre **`Abrir PDFMaster.bat`**, en la carpeta de PDFMaster: arranca la aplicación y la abre en tu navegador. Si falta algo, lo hace él antes: la primera vez instala las dependencias y prepara la app (pasos 4 y 6), y tras una actualización vuelve a hacerlo solo. Deja abierta la ventana negra mientras la uses y ciérrala para salir. Para tenerlo más a mano, clic derecho en el archivo › **Mostrar más opciones › Enviar a › Escritorio (crear acceso directo)**.
+
+> La primera vez, Windows puede preguntar si permites a Node.js usar la red. Basta con *Redes privadas*; es lo que deja abrir PDFMaster desde el móvil en la misma wifi. Si lo deniegas, en este ordenador sigue funcionando igual.
+
+**En cualquier sistema, desde la terminal**, abre una terminal en la carpeta ([paso 3](#paso-3-abre-una-terminal-dentro-de-la-carpeta)), ejecuta `npm run preview` y entra en <http://localhost:4173>. No necesita conexión a internet.
 
 **Para actualizar a una versión nueva:**
 
