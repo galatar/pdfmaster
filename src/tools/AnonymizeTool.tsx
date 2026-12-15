@@ -104,6 +104,9 @@ export function AnonymizeTool({
     phone: true,
     iban: true,
     card: true,
+    csv: true,
+    qr: true,
+    barcode: true,
   });
   const [customInput, setCustomInput] = useState('');
   const [customTerms, setCustomTerms] = useState<string[]>([]);

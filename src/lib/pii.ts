@@ -1,4 +1,5 @@
 import type { PiiCategory } from '../types';
+import { detectVerificationCodesInText } from './verification';
 
 export interface TextMatchSpan {
   category: PiiCategory;
@@ -15,6 +16,9 @@ export const PII_CATEGORY_LABELS: Record<PiiCategory, string> = {
   card: 'Tarjeta',
   name: 'Nombre de persona',
   address: 'Dirección postal',
+  csv: 'Código de verificación',
+  qr: 'Código QR',
+  barcode: 'Código de barras',
   custom: 'Término propio',
 };
 
@@ -135,6 +139,8 @@ export interface DetectOptions {
   relaxedValidation?: boolean;
   /** Contadores opcionales de las heurísticas de nombres y direcciones (para avisar de baja confianza). */
   stats?: HeuristicStats;
+  /** Códigos de verificación ya conocidos (por ejemplo, leídos de un QR) que se marcan aunque no lleven etiqueta. */
+  knownCodes?: string[];
 }
 
 /**
@@ -918,7 +924,7 @@ const ES_PHONE_RE = /(?<![\d.,])(?:[6789]\d{2}[ .\-]?\d{2}[ .\-]?\d{2}[ .\-]?\d{
 /** Detecta datos personales en texto plano devolviendo sus posiciones exactas (sin solapamientos entre tipos automáticos). */
 export function detectPiiInText(text: string, options: DetectOptions = {}): TextMatchSpan[] {
   const enabled = new Set<PiiCategory>(
-    options.categories ?? ['dni', 'email', 'phone', 'iban', 'card', 'name', 'address', 'custom'],
+    options.categories ?? ['dni', 'email', 'phone', 'iban', 'card', 'name', 'address', 'csv', 'custom'],
   );
   const matches: TextMatchSpan[] = [];
   const claimed: Array<[number, number]> = [];
@@ -966,7 +972,14 @@ export function detectPiiInText(text: string, options: DetectOptions = {}): Text
         /^(?:[XYZ]\d{7}|\d{8})[A-Z]$/.test(raw.replace(/[\s.\-]/g, '').toUpperCase())
     : isValidDniOrNie;
 
-  // Orden de prioridad: lo más específico reclama primero su tramo de texto.
+  // Orden de prioridad: lo más específico reclama primero su tramo de texto. Los códigos de
+  // verificación van delante: un CSV mezcla letras y dígitos y otros detectores podrían
+  // quedarse con un trozo suyo.
+  if (enabled.has('csv')) {
+    for (const v of detectVerificationCodesInText(text, options.knownCodes)) {
+      if (!overlaps(v.start, v.end, claimed)) addMatch('csv', v.start, v.end, true);
+    }
+  }
   scan(EMAIL_RE, 'email');
   scan(IBAN_RE, 'iban', ibanValidator);
   scan(CARD_RE, 'card', isValidCard);

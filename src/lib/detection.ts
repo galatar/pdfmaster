@@ -5,6 +5,9 @@
  */
 import { detectPeopleLocal, type NerResult } from './ner';
 import { ocrPageToTextIndex } from './ocr';
+import type { CanvasFactory } from './pdfOperations';
+import { detectCodesOnPage, type PageCodes } from './qr';
+import { codesFromQrPayload } from './verification';
 import type { HeuristicStats } from './pii';
 import type { PDFPageProxy } from './pdfjs';
 import { buildPageTextIndex, detectOnPage, rectsForRange, type PageTextIndex } from './textGeometry';
@@ -44,6 +47,10 @@ export interface ScanOptions {
     dpi: number,
     onStatus: (label: string, progress: number) => void,
   ) => Promise<PageTextIndex>;
+  /** Canvas para renderizar la página al buscar QR (en Node, el de @napi-rs/canvas). */
+  createCanvas?: CanvasFactory;
+  /** Sustituible en tests. */
+  findCodes?: (page: PDFPageProxy, wanted: { qr: boolean; barcodes: boolean }) => Promise<PageCodes>;
 }
 
 export interface ScanResult {
@@ -85,6 +92,8 @@ export async function scanDocument(pdf: LoadedPdf, options: ScanOptions): Promis
     onProgress,
     detectPeople = detectPeopleLocal,
     ocrPage = ocrPageToTextIndex,
+    findCodes = (page: PDFPageProxy, wanted: { qr: boolean; barcodes: boolean }) =>
+      detectCodesOnPage(page, { createCanvas: options.createCanvas, ...wanted }),
   } = options;
   const total = pdf.pageCount;
   const stats: HeuristicStats = { dictNameHits: 0, shapeNameHits: 0, addressHits: 0, shapeSequences: 0 };
@@ -113,7 +122,13 @@ export async function scanDocument(pdf: LoadedPdf, options: ScanOptions): Promis
     }
   };
 
-  const addDetected = (index: PageTextIndex, pageIndex: number, pageFound: PiiMatch[], relaxed: boolean) => {
+  const addDetected = (
+    index: PageTextIndex,
+    pageIndex: number,
+    pageFound: PiiMatch[],
+    relaxed: boolean,
+    knownCodes: string[],
+  ) => {
     if (index.text.trim().length === 0) return;
     for (const d of detectOnPage(index, {
       customTerms,
@@ -121,6 +136,7 @@ export async function scanDocument(pdf: LoadedPdf, options: ScanOptions): Promis
       categories,
       relaxedValidation: relaxed || undefined,
       stats,
+      knownCodes,
     })) {
       // Lo que ya salió en la capa de texto no se repite al leer la misma página con OCR
       if (relaxed && isDuplicate(pageFound, d.text, d.boxes)) continue;
@@ -141,7 +157,37 @@ export async function scanDocument(pdf: LoadedPdf, options: ScanOptions): Promis
     }
 
     const pageFound: PiiMatch[] = [];
-    addDetected(textIndex, i, pageFound, false);
+
+    // QR y códigos de barras primero: el contenido del QR suele llevar el código de
+    // verificación, que así se reconoce también en el texto aunque no tenga etiqueta.
+    const knownCodes: string[] = [];
+    const wanted = { qr: categories.includes('qr'), barcodes: categories.includes('barcode') };
+    if (wanted.qr || wanted.barcodes) {
+      onProgress?.({
+        page: i + 1,
+        total,
+        label: `Buscando códigos QR y de barras en la página ${i + 1} de ${total}`,
+        pct: i / total,
+      });
+      const page = await pdf.pdfjsDoc.getPage(i + 1);
+      const codes = await findCodes(page, wanted);
+      for (const rect of codes.barcodes) {
+        pageFound.push({ id: uid('pii'), pageIndex: i, category: 'barcode', text: 'Código de barras', boxes: [rect], selected: true });
+      }
+      for (const qr of codes.qr) {
+        knownCodes.push(...codesFromQrPayload(qr.data));
+        pageFound.push({
+          id: uid('pii'),
+          pageIndex: i,
+          category: 'qr',
+          text: qr.data ? `QR: ${qr.data}` : 'QR (contenido binario)',
+          boxes: [qr.rect],
+          selected: true,
+        });
+      }
+    }
+
+    addDetected(textIndex, i, pageFound, false, knownCodes);
     await addNer(textIndex, i, pageFound);
 
     const charCount = textIndex.text.replace(/\s/g, '').length;
@@ -160,7 +206,7 @@ export async function scanDocument(pdf: LoadedPdf, options: ScanOptions): Promis
       } else {
         onProgress?.({ page: i + 1, total, label: `Buscando datos en OCR de la página ${i + 1}/${total}`, pct: (i + 0.5) / total });
       }
-      addDetected(ocrIndex, i, pageFound, true);
+      addDetected(ocrIndex, i, pageFound, true, knownCodes);
       await addNer(ocrIndex, i, pageFound);
     }
 

@@ -14,6 +14,9 @@ export const AUTO_CATEGORIES: Array<{ id: AutoCategory; short: string }> = [
   { id: 'phone', short: 'Teléfonos' },
   { id: 'iban', short: 'IBAN' },
   { id: 'card', short: 'Tarjetas' },
+  { id: 'csv', short: 'Códigos de verificación' },
+  { id: 'qr', short: 'Códigos QR' },
+  { id: 'barcode', short: 'Códigos de barras' },
 ];
 
 const CATEGORY_TONES: Record<PiiCategory, 'rose' | 'sky' | 'amber' | 'emerald' | 'indigo' | 'slate'> = {
@@ -24,6 +27,9 @@ const CATEGORY_TONES: Record<PiiCategory, 'rose' | 'sky' | 'amber' | 'emerald' |
   card: 'indigo',
   name: 'sky',
   address: 'emerald',
+  csv: 'amber',
+  qr: 'indigo',
+  barcode: 'indigo',
   custom: 'slate',
 };
 
@@ -153,7 +159,8 @@ export function DetectionPanel(props: DetectionPanelProps) {
       </div>
       <p className="text-[11px] leading-snug text-slate-500">
         Los nombres y direcciones también se localizan con reglas locales: revisa siempre las
-        propuestas antes de censurar.
+        propuestas antes de censurar. Los códigos de verificación (CSV), sus URL y los códigos QR y de
+        barras permiten descargar el documento original sin censurar.
       </p>
 
       {detectionNotice && (

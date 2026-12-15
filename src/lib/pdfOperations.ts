@@ -28,7 +28,7 @@ export interface CanvasLike {
 
 export type CanvasFactory = (width: number, height: number) => CanvasLike;
 
-function defaultCanvasFactory(width: number, height: number): CanvasLike {
+export function defaultCanvasFactory(width: number, height: number): CanvasLike {
   if (typeof document === 'undefined') {
     throw new Error('No hay canvas disponible en este entorno.');
   }

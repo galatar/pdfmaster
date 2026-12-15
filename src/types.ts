@@ -59,7 +59,21 @@ export interface RedactionBox extends NormalizedRect {
   matchedText?: string;
 }
 
-export type PiiCategory = 'dni' | 'email' | 'phone' | 'iban' | 'card' | 'name' | 'address' | 'custom';
+export type PiiCategory =
+  | 'dni'
+  | 'email'
+  | 'phone'
+  | 'iban'
+  | 'card'
+  | 'name'
+  | 'address'
+  /** Código seguro de verificación, URL de verificación o número de registro electrónico. */
+  | 'csv'
+  /** Código QR dibujado en la página (no sale del texto: se lee de la imagen renderizada). */
+  | 'qr'
+  /** Código de barras lineal (solo se localiza, no se lee). */
+  | 'barcode'
+  | 'custom';
 
 export interface PiiMatch {
   id: string;
