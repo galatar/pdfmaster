@@ -1,4 +1,5 @@
 import { PDFDict, PDFDocument, PDFName, PDFStream, degrees } from 'pdf-lib';
+import { drawHatch } from './hatch';
 import { openPdfjs, pdfjsLib, type PDFPageProxy } from './pdfjs';
 import {
   copyStandardMetadata,
@@ -221,12 +222,16 @@ export async function rasterizePage(
 
   const boxes = options.boxes ?? [];
   for (const box of boxes) {
-    ctx.fillStyle = box.color === 'white' ? '#ffffff' : '#000000';
     // Sangrado de 1–2 px para que ningún borde anti-aliased del texto quede visible
     const x = Math.floor(box.nx * canvas.width) - 1;
     const y = Math.floor(box.ny * canvas.height) - 1;
     const w = Math.ceil(box.nw * canvas.width) + 2;
     const h = Math.ceil(box.nh * canvas.height) + 2;
+    if (box.color === 'hatch') {
+      drawHatch(ctx, x, y, w, h, scale);
+      continue;
+    }
+    ctx.fillStyle = box.color === 'white' ? '#ffffff' : '#000000';
     ctx.fillRect(x, y, w, h);
 
     if (options.redactionLabel && box.color === 'black' && h >= 14 && w >= 48) {

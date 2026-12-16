@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Button, Card, cx } from '../ui';
 import type { RedactionColor } from '../../types';
+import { hatchBackground } from '../../lib/hatch';
 
 export interface ViewerToolbarProps {
   currentPage: number;
@@ -66,7 +67,7 @@ export function ViewerToolbar({
     );
   const colorButton = (value: RedactionColor) =>
     cx(
-      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md',
+      'flex h-7 w-6 cursor-pointer items-center justify-center rounded-md',
       drawColor === value && 'bg-indigo-100 ring-1 ring-indigo-500',
     );
 
@@ -116,7 +117,7 @@ export function ViewerToolbar({
           <Maximize2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline lg:hidden 2xl:inline">Ajustar</span>
         </Button>
-        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
+        <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden="true" />
         <Button size="icon" variant="ghost" onClick={() => onRotate(-90)} aria-label="Girar la página a la izquierda" title="Girar esta página a la izquierda">
           <RotateCcw className="h-4 w-4" />
         </Button>
@@ -128,7 +129,7 @@ export function ViewerToolbar({
             {pageRotation}°
           </span>
         )}
-        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
+        <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden="true" />
         <Button size="icon" variant="ghost" onClick={onFullscreen} aria-label="Pantalla completa" title="Pantalla completa">
           <Expand className="h-4 w-4" />
         </Button>
@@ -154,6 +155,9 @@ export function ViewerToolbar({
           <button type="button" aria-label="Cajas blancas" onClick={() => setDrawColor('white')} className={colorButton('white')}>
             <span className="h-3.5 w-3.5 rounded-xs border border-slate-400 bg-white" />
           </button>
+          <button type="button" aria-label="Cajas rayadas" title="Rayado: blanco con líneas finas en diagonal" onClick={() => setDrawColor('hatch')} className={colorButton('hatch')}>
+            <HatchSwatch />
+          </button>
         </div>
 
         <Button
@@ -167,5 +171,16 @@ export function ViewerToolbar({
         </Button>
       </div>
     </Card>
+  );
+}
+
+/** Muestra del rayado: blanco con líneas finas en diagonal. */
+export function HatchSwatch({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('h-3.5 w-3.5 shrink-0 rounded-xs border border-slate-400', className)}
+      style={{ backgroundImage: hatchBackground(1.1) }}
+    />
   );
 }

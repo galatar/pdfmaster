@@ -471,6 +471,83 @@ describe('Anonimización y censura irreversible', () => {
     expect(texts[0]).toContain('TEXTO_DE_LA_REVISION_NUEVA');
   });
 
+  it('la caja rayada destruye el texto: sale igual que sobre una página en blanco', async () => {
+    const box: RedactionBox = {
+      id: 'h1',
+      pageIndex: 0,
+      // El texto está en x=40, línea base y=500 (desde abajo) de una página de 400×600
+      nx: 0.05,
+      ny: 0.12,
+      nw: 0.85,
+      nh: 0.08,
+      color: 'hatch',
+    };
+    const options = {
+      stripMetadata: true,
+      removeAnnotations: true,
+      removeForms: true,
+      flattenAll: false,
+      rasterDpi: 150,
+      imageFormat: 'png' as const,
+    };
+
+    const withText = await loadPdf(await makeSimplePdf('RAYADO_SECRETO', 1), 'rayado.pdf');
+    const { bytes, verification } = await anonymizePdf(withText, [box], options, {
+      createCanvas: nodeCanvasFactory,
+    });
+    expect(verification.rasterizedPages).toEqual([0]);
+    expect(verification.residualTextOnRasterizedPages).toBe(false);
+    expect(verification.orphanObjectCount).toBe(0);
+    expect(pdfContains(decodedPdf(bytes), 'RAYADO_SECRETO')).toBe(false);
+
+    const blankDoc = await PDFDocument.create();
+    blankDoc.addPage([400, 600]);
+    const blank = await loadPdf(await blankDoc.save(), 'blanco.pdf');
+    const { bytes: blankBytes } = await anonymizePdf(blank, [box], options, {
+      createCanvas: nodeCanvasFactory,
+    });
+
+    const boxPixels = async (pdfBytes: Uint8Array) => {
+      const doc = await openPdfjs(pdfBytes);
+      const page = await doc.getPage(1);
+      const vp = page.getViewport({ scale: 150 / 72 });
+      const canvas = createCanvas(Math.ceil(vp.width), Math.ceil(vp.height)) as unknown as Canvas;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({
+        canvas: canvas as unknown as HTMLCanvasElement,
+        canvasContext: ctx as unknown as CanvasRenderingContext2D,
+        viewport: vp,
+      } as Parameters<typeof page.render>[0]).promise;
+      const data = ctx
+        .getImageData(
+          Math.floor(box.nx * canvas.width),
+          Math.floor(box.ny * canvas.height),
+          Math.floor(box.nw * canvas.width),
+          Math.floor(box.nh * canvas.height),
+        )
+        .data.slice();
+      await doc.destroy();
+      return data;
+    };
+
+    const a = await boxPixels(bytes);
+    const b = await boxPixels(blankBytes);
+    let diff = 0;
+    let dark = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      diff += Math.abs(a[i] - b[i]);
+      if (a[i] < 100) dark++;
+    }
+    // Ni rastro del texto: la zona es idéntica a la de una página vacía con la misma caja
+    expect(diff / (a.length / 4)).toBeLessThan(1);
+    // Y se ven las rayas: ni caja vacía ni caja negra
+    const ratio = dark / (a.length / 4);
+    expect(ratio).toBeGreaterThan(0.1);
+    expect(ratio).toBeLessThan(0.6);
+  });
+
   it('aplica el giro de cada página al exportar, en páginas aplanadas y copiadas', async () => {
     const base = await PDFDocument.load(await makeSimplePdf('ROT', 3));
     base.getPage(2).setRotation(degrees(90));

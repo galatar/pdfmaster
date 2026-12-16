@@ -10,6 +10,7 @@ import type {
   Rotation,
 } from '../types';
 import { clamp, uid } from '../lib/utils';
+import { hatchBackground } from '../lib/hatch';
 import { cx } from './ui';
 
 export interface RedactionCanvasProps {
@@ -428,7 +429,8 @@ export function RedactionCanvas({
                     top: `${r.ny * 100}%`,
                     width: `${r.nw * 100}%`,
                     height: `${r.nh * 100}%`,
-                    backgroundColor: box.color === 'white' ? '#ffffff' : '#000000',
+                    backgroundColor: box.color === 'black' ? '#000000' : '#ffffff',
+                    backgroundImage: box.color === 'hatch' ? hatchBackground(scale) : undefined,
                     pointerEvents: mode === 'edit' ? 'auto' : 'none',
                     cursor:
                       mode === 'edit'
@@ -440,7 +442,7 @@ export function RedactionCanvas({
                   className={cx(
                     'group absolute',
                     box.color === 'white' && 'border border-slate-300',
-                    !cleanPreview && !isSelected && box.color === 'black' && 'ring-1 ring-indigo-400/40',
+                    !cleanPreview && !isSelected && box.color !== 'white' && 'ring-1 ring-indigo-400/40',
                     !cleanPreview && isSelected && 'z-20 outline-2 outline-indigo-500',
                   )}
                 >

@@ -41,7 +41,8 @@ export interface PageItem {
   isBlank?: boolean;
 }
 
-export type RedactionColor = 'black' | 'white';
+/** Relleno de la caja: negro, blanco o rayado (blanco con líneas finas en diagonal). */
+export type RedactionColor = 'black' | 'white' | 'hatch';
 
 /** Rectángulo normalizado (0..1) respecto al viewport visual de la página (ya rotado). */
 export interface NormalizedRect {

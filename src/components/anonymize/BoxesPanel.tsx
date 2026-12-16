@@ -1,6 +1,7 @@
 import { SquareDashed, Trash2, Undo2, X } from 'lucide-react';
 import { Button, Card, SectionTitle, cx } from '../ui';
 import type { RedactionBox } from '../../types';
+import { HatchSwatch } from './ViewerToolbar';
 
 export interface BoxesPanelProps {
   totalBoxes: number;
@@ -82,7 +83,7 @@ export function BoxesPanel({
           <span className="truncate font-medium">Caja seleccionada en pág. {selectedBox.pageIndex + 1}</span>
           <div className="flex shrink-0 gap-1">
             <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={onToggleSelectedColor}>
-              {selectedBox.color === 'black' ? '■ Negra' : '□ Blanca'}
+              {selectedBox.color === 'black' ? '■ Negra' : selectedBox.color === 'white' ? '□ Blanca' : '▨ Rayada'}
             </Button>
             <Button
               size="icon"
@@ -112,12 +113,16 @@ export function BoxesPanel({
                 selectedBox?.id === b.id ? 'border-indigo-400 bg-indigo-50/60' : 'border-slate-200',
               )}
             >
-              <span
-                className={cx(
-                  'h-3.5 w-3.5 shrink-0 rounded-xs',
-                  b.color === 'black' ? 'bg-black' : 'border border-slate-400 bg-white',
-                )}
-              />
+              {b.color === 'hatch' ? (
+                <HatchSwatch />
+              ) : (
+                <span
+                  className={cx(
+                    'h-3.5 w-3.5 shrink-0 rounded-xs',
+                    b.color === 'black' ? 'bg-black' : 'border border-slate-400 bg-white',
+                  )}
+                />
+              )}
               <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => onPickBox(b.id)}>
                 <p className="truncate font-medium text-slate-800">
                   {i + 1}. {b.label ?? 'Manual'}

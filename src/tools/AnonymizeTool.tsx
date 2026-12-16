@@ -68,6 +68,9 @@ import type {
   ToolSharedProps,
 } from '../types';
 
+/** Orden al pulsar el botón de color de la caja seleccionada. */
+const NEXT_COLOR: Record<RedactionColor, RedactionColor> = { black: 'white', white: 'hatch', hatch: 'black' };
+
 interface ExportResult {
   bytes: Uint8Array;
   name: string;
@@ -683,7 +686,7 @@ export function AnonymizeTool({
               if (!selectedBox) return;
               commitBoxes(
                 boxes.map((b) =>
-                  b.id === selectedBox.id ? { ...b, color: b.color === 'black' ? 'white' : 'black' } : b,
+                  b.id === selectedBox.id ? { ...b, color: NEXT_COLOR[b.color] } : b,
                 ),
               );
             }}
