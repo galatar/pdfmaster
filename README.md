@@ -1,10 +1,10 @@
-# PDFMaster · Privacidad y edición de PDFs 100 % local
+# Pidefix · Privacidad y edición de PDFs 100 % local
 
 Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs y organizar sus páginas** (añadir, eliminar, rotar, duplicar o reordenar), todo dentro de tu navegador.
 
 > **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js, pdf-lib y OCR en WASM). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni CDNs externos. Instalada en tu equipo, funciona sin conexión.
 
-![Captura de PDFMaster](captura-pdfmaster.png)
+![Captura de Pidefix](captura-pdfmaster.png)
 
 ## Contenido
 
@@ -74,7 +74,7 @@ Tras generar un PDF, **«Seguir trabajando con este PDF»** lo envía a *Anonimi
 
 ## Instalación paso a paso (Windows, macOS y Linux)
 
-PDFMaster se instala una vez en tu ordenador y luego se abre en el navegador. No hace falta saber programar: basta con copiar unos comandos en una terminal. Los pasos son los mismos en los tres sistemas; donde cambia algo, se indica.
+Pidefix se instala una vez en tu ordenador y luego se abre en el navegador. No hace falta saber programar: basta con copiar unos comandos en una terminal. Los pasos son los mismos en los tres sistemas; donde cambia algo, se indica.
 
 ### Paso 1. Instala Node.js
 
@@ -91,12 +91,12 @@ node -v
 
 Debe salir `v22…` (o una versión 20.19 o superior).
 
-### Paso 2. Descarga PDFMaster
+### Paso 2. Descarga Pidefix
 
 - **Sin Git (lo más sencillo):** entra en <https://github.com/galatar/pdfmaster>, pulsa el botón verde **Code** y después **Download ZIP**. Descomprímelo en una carpeta fácil de encontrar, por ejemplo `Documentos/pdfmaster`.
 - **Con Git:** `git clone https://github.com/galatar/pdfmaster.git`
 
-> **Atajo en Windows:** con Node.js instalado, puedes saltarte los pasos 3 a 7. Haz doble clic en **`Abrir PDFMaster.bat`** dentro de la carpeta: instala, prepara y abre la aplicación él solo. El modelo de nombres (paso 5) se descarga aparte desde la terminal, cuando quieras; la próxima vez que abras el lanzador, preparará la app de nuevo para incluirlo.
+> **Atajo en Windows:** con Node.js instalado, puedes saltarte los pasos 3 a 7. Haz doble clic en **`Abrir Pidefix.bat`** dentro de la carpeta: instala, prepara y abre la aplicación él solo. El modelo de nombres (paso 5) se descarga aparte desde la terminal, cuando quieras; la próxima vez que abras el lanzador, preparará la app de nuevo para incluirlo.
 
 ### Paso 3. Abre una terminal dentro de la carpeta
 
@@ -142,9 +142,9 @@ Abre **<http://localhost:4173>** en tu navegador (Chrome/Edge 110+, Firefox 115+
 
 ## Uso diario y actualizaciones
 
-**En Windows, con doble clic.** Abre **`Abrir PDFMaster.bat`**, en la carpeta de PDFMaster: arranca la aplicación y la abre en tu navegador. Si falta algo, lo hace él antes: la primera vez instala las dependencias y prepara la app (pasos 4 y 6), y tras una actualización vuelve a hacerlo solo. Deja abierta la ventana negra mientras la uses y ciérrala para salir. Para tenerlo más a mano, clic derecho en el archivo › **Mostrar más opciones › Enviar a › Escritorio (crear acceso directo)**.
+**En Windows, con doble clic.** Abre **`Abrir Pidefix.bat`**, en la carpeta de Pidefix: arranca la aplicación y la abre en tu navegador. Si falta algo, lo hace él antes: la primera vez instala las dependencias y prepara la app (pasos 4 y 6), y tras una actualización vuelve a hacerlo solo. Deja abierta la ventana negra mientras la uses y ciérrala para salir. Para tenerlo más a mano, clic derecho en el archivo › **Mostrar más opciones › Enviar a › Escritorio (crear acceso directo)**.
 
-> La primera vez, Windows puede preguntar si permites a Node.js usar la red. Basta con *Redes privadas*; es lo que deja abrir PDFMaster desde el móvil en la misma wifi. Si lo deniegas, en este ordenador sigue funcionando igual.
+> La primera vez, Windows puede preguntar si permites a Node.js usar la red. Basta con *Redes privadas*; es lo que deja abrir Pidefix desde el móvil en la misma wifi. Si lo deniegas, en este ordenador sigue funcionando igual.
 
 **En cualquier sistema, desde la terminal**, abre una terminal en la carpeta ([paso 3](#paso-3-abre-una-terminal-dentro-de-la-carpeta)), ejecuta `npm run preview` y entra en <http://localhost:4173>. No necesita conexión a internet.
 

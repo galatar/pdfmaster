@@ -31,7 +31,7 @@ export function MergeTool({ onSendTo, incoming }: ToolSharedProps) {
   itemsRef.current = items;
 
   const [stripMetadata, setStripMetadata] = useState(true);
-  const [outputName, setOutputName] = useState('PDFMaster_unido');
+  const [outputName, setOutputName] = useState('Pidefix_unido');
   const [rangeErrors, setRangeErrors] = useState<Record<string, string>>({});
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -105,7 +105,7 @@ export function MergeTool({ onSendTo, incoming }: ToolSharedProps) {
     setResult(null);
     setRangeErrors({});
     setActionError(null);
-    setOutputName('PDFMaster_unido');
+    setOutputName('Pidefix_unido');
   };
 
   const parsedSelection = useMemo(() => {

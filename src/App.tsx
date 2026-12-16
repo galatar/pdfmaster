@@ -70,17 +70,17 @@ function AppShell() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Cabecera */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-18 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <img
-              src={`${import.meta.env.BASE_URL}logo.svg`}
+              src={`${import.meta.env.BASE_URL}logo.png`}
               alt=""
-              className="h-10 w-10 shrink-0 drop-shadow-sm"
+              className="h-14 w-14 shrink-0 drop-shadow-sm"
             />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-lg leading-none font-bold tracking-tight text-slate-900">
-                  PDFMaster
+                  Pidefix
                 </span>
                 <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 uppercase sm:inline">
                   Local
@@ -212,13 +212,13 @@ function AppShell() {
           </div>
 
           <footer className="mt-12 border-t border-slate-200 pt-5 text-center text-xs text-slate-400">
-            PDFMaster · Procesamiento 100% local en tu navegador. Revisa siempre visualmente el
+            Pidefix · Procesamiento 100% local en tu navegador. Revisa siempre visualmente el
             documento final antes de compartirlo.
           </footer>
         </main>
       </div>
 
-      <Modal open={helpOpen} onClose={() => setHelpOpen(false)} wide title="Guía rápida de PDFMaster">
+      <Modal open={helpOpen} onClose={() => setHelpOpen(false)} wide title="Guía rápida de Pidefix">
         <div className="space-y-5 text-sm text-slate-700">
           <section className="space-y-1.5">
             <h3 className="flex items-center gap-2 font-bold text-slate-900">

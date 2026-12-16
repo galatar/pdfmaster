@@ -1,14 +1,14 @@
 @echo off
-rem Lanzador de PDFMaster para Windows: doble clic y se abre en el navegador.
+rem Lanzador de Pidefix para Windows: doble clic y se abre en el navegador.
 rem La primera vez instala y prepara la app; después solo la arranca.
 rem Este archivo tiene que conservar los finales de línea CRLF (ver .gitattributes).
 setlocal
 chcp 65001 >nul
-title PDFMaster
+title Pidefix
 cd /d "%~dp0"
 
 echo.
-echo   PDFMaster · anonimiza, une y organiza PDFs sin salir de tu equipo
+echo   Pidefix · anonimiza, une y organiza PDFs sin salir de tu equipo
 echo.
 
 rem 1. Node.js instalado y con versión suficiente
@@ -20,7 +20,7 @@ if errorlevel 1 goto :node_viejo
 rem 2. Si ya está en marcha, basta con abrir el navegador
 curl -s -o nul -m 2 http://localhost:4173/ >nul 2>nul
 if errorlevel 1 goto :instalar
-echo   PDFMaster ya estaba abierto: te lo muestro en el navegador.
+echo   Pidefix ya estaba abierto: te lo muestro en el navegador.
 start "" http://localhost:4173/
 timeout /t 3 >nul
 exit /b 0
@@ -48,7 +48,7 @@ if errorlevel 1 goto :fallo_construir
 rem 5. Arrancar y abrir el navegador
 :arrancar
 echo.
-echo   Abriendo PDFMaster en tu navegador: http://localhost:4173
+echo   Abriendo Pidefix en tu navegador: http://localhost:4173
 echo.
 echo   Deja esta ventana abierta mientras la uses. Para salir, ciérrala.
 echo   Tus PDF no salen de este ordenador.
@@ -65,7 +65,7 @@ echo   Si acabas de instalarlo, reinicia el ordenador.
 goto :fin_error
 
 :node_viejo
-echo   Tu versión de Node.js es demasiado antigua; PDFMaster necesita la 20.19 o superior.
+echo   Tu versión de Node.js es demasiado antigua; Pidefix necesita la 20.19 o superior.
 echo   Instala la versión LTS de https://nodejs.org/es/download y vuelve a abrir este archivo.
 goto :fin_error
 
@@ -81,7 +81,7 @@ goto :fin_error
 
 :fallo_arrancar
 echo.
-echo   PDFMaster se ha detenido con un error. Los detalles están más arriba.
+echo   Pidefix se ha detenido con un error. Los detalles están más arriba.
 goto :fin_error
 
 :fin_error
