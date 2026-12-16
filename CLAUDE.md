@@ -54,7 +54,7 @@ Un solo test: `npx vitest run src/lib/pii.test.ts` (o `-t "nombre del test"`).
   - `textGeometry.ts` — índice de texto por página y paso de coincidencias a rectángulos normalizados (también en páginas giradas).
   - `ocr.ts` — worker de Tesseract perezoso y conversión de bloques OCR al mismo `PageTextIndex`.
   - `detection.ts` — `scanDocument`: el recorrido de detección de todo el documento (QR y códigos de barras, capa de texto, OCR, NER y descarte de lo ya censurado), sin React. El OCR, el NER, el canvas y la búsqueda de códigos gráficos se pueden inyectar, que es como se prueba en Node.
-- **Cómo funciona la censura:** las páginas con cajas se renderizan a imagen (150/200/300 DPI) con las cajas quemadas en los píxeles, así el texto de debajo desaparece de verdad. El documento de salida se reconstruye desde cero, sin revisiones incrementales ni objetos huérfanos. Cualquier cambio en `anonymizePdf` tiene que seguir pasando `verifyAnonymized` y los tests de extremo a extremo.
+- **Cómo funciona la censura:** las páginas con cajas se renderizan a imagen (150/200/300 DPI) con las cajas quemadas en los píxeles, así el texto de debajo desaparece de verdad. El documento de salida se reconstruye desde cero, sin revisiones incrementales ni objetos huérfanos. El giro por página del visor (`pageRotations`) solo cambia el `/Rotate` de la página exportada; las cajas se guardan siempre en el sistema de la página sin girar y `RedactionCanvas` gira la vista con CSS y traduce los punteros con `unrotate`. Cualquier cambio en `anonymizePdf` tiene que seguir pasando `verifyAnonymized` y los tests de extremo a extremo.
 
 ## Tests
 

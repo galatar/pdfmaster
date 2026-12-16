@@ -505,6 +505,14 @@ export async function anonymizePdf(
     }
   }
 
+  // Giro pedido en el visor: solo cambia /Rotate, el contenido (y la censura) no se toca.
+  for (const [key, angle] of Object.entries(options.pageRotations ?? {})) {
+    const index = Number(key);
+    if (!angle || !Number.isInteger(index) || index < 0 || index >= total) continue;
+    const page = out.getPage(index);
+    page.setRotation(degrees(normalizeRotation(page.getRotation().angle + angle)));
+  }
+
   // El documento nuevo nunca hereda adjuntos, JS, AcroForm ni XMP del catálogo original.
   out.catalog.delete(PDFName.of('Metadata'));
   if (options.stripMetadata) {

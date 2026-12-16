@@ -16,7 +16,7 @@ export interface FullscreenViewerProps {
   onPageChange: (pageIndex: number) => void;
   onClose: () => void;
   title?: ReactNode;
-  /** Botones extra en la barra superior (por ejemplo, «Vista limpia»). */
+  /** Botones extra en la barra superior (por ejemplo, «Limpiar»). */
   actions?: ReactNode;
   /** Pinta la página dentro del área disponible (en px CSS). */
   renderPage: (pageIndex: number, area: FitArea) => ReactNode;

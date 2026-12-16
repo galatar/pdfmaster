@@ -106,6 +106,8 @@ export interface AnonymizeOptions {
   flattenAll: boolean;
   rasterDpi: number;
   imageFormat: 'jpeg' | 'png';
+  /** Giro horario que se suma a cada página (índice 0-based) en el PDF exportado. */
+  pageRotations?: Record<number, Rotation>;
 }
 
 export interface AnonymizeVerification {

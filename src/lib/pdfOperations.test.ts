@@ -471,6 +471,51 @@ describe('Anonimización y censura irreversible', () => {
     expect(texts[0]).toContain('TEXTO_DE_LA_REVISION_NUEVA');
   });
 
+  it('aplica el giro de cada página al exportar, en páginas aplanadas y copiadas', async () => {
+    const base = await PDFDocument.load(await makeSimplePdf('ROT', 3));
+    base.getPage(2).setRotation(degrees(90));
+    const loaded = await loadPdf(await base.save(), 'giro.pdf');
+
+    const box: RedactionBox = {
+      id: 'b1',
+      pageIndex: 0,
+      nx: 0.05,
+      ny: 0.1,
+      nw: 0.9,
+      nh: 0.15,
+      color: 'black',
+    };
+    const { bytes, verification } = await anonymizePdf(
+      loaded,
+      [box],
+      {
+        stripMetadata: true,
+        removeAnnotations: true,
+        removeForms: true,
+        flattenAll: false,
+        rasterDpi: 72,
+        imageFormat: 'jpeg',
+        pageRotations: { 0: 90, 1: 270, 2: 180 },
+      },
+      { createCanvas: nodeCanvasFactory },
+    );
+
+    const out = await PDFDocument.load(bytes);
+    // Página aplanada: el giro original ya va en la imagen, se suma solo el pedido
+    expect(out.getPage(0).getRotation().angle).toBe(90);
+    // Páginas copiadas: el giro pedido se suma al que ya tenían
+    expect(out.getPage(1).getRotation().angle).toBe(270);
+    expect(out.getPage(2).getRotation().angle).toBe(270);
+
+    expect(verification.rasterizedPages).toEqual([0]);
+    expect(verification.residualTextOnRasterizedPages).toBe(false);
+    expect(verification.orphanObjectCount).toBe(0);
+    const texts = await extractPagesText(bytes);
+    expect(texts[0]).not.toContain('ROT_PAGE_1');
+    expect(texts[1]).toContain('ROT_PAGE_2');
+    expect(texts[2]).toContain('ROT_PAGE_3');
+  });
+
   it('la verificación detecta objetos huérfanos que no cuelgan del documento', async () => {
     const doc = await PDFDocument.create();
     doc.addPage([200, 200]);

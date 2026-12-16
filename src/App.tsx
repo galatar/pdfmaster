@@ -270,7 +270,7 @@ function AppShell() {
                 con cajas se convierten a imagen de alta resolución, destruyendo el contenido debajo.
               </li>
               <li>
-                Usa <em>Vista limpia</em> para comprobar cómo quedará el documento antes de exportar.
+                Usa <em>Limpiar</em> para comprobar cómo quedará el documento antes de exportar.
               </li>
             </ul>
           </section>
@@ -312,7 +312,7 @@ function AppShell() {
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
             <strong>Recomendación de seguridad:</strong> ningún detector automático es infalible.
-            Revisa siempre todas las páginas con <em>Vista limpia</em> antes de compartir el PDF,
+            Revisa siempre todas las páginas con <em>Limpiar</em> antes de compartir el PDF,
             especialmente firmas manuscritas, fotografías, sellos o datos escritos dentro de imágenes.
           </div>
         </div>

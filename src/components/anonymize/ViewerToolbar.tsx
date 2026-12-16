@@ -6,6 +6,8 @@ import {
   Expand,
   Maximize2,
   MousePointer2,
+  RotateCcw,
+  RotateCw,
   SquareDashed,
   ZoomIn,
   ZoomOut,
@@ -31,6 +33,9 @@ export interface ViewerToolbarProps {
   cleanPreview: boolean;
   onToggleCleanPreview: () => void;
   onFullscreen: () => void;
+  /** Giro de la página actual (0, 90, 180 o 270). */
+  pageRotation: number;
+  onRotate: (delta: 90 | -90) => void;
 }
 
 /** Barra sobre el visor: página, zoom, modo (censurar o editar), color y vista limpia. */
@@ -51,6 +56,8 @@ export function ViewerToolbar({
   cleanPreview,
   onToggleCleanPreview,
   onFullscreen,
+  pageRotation,
+  onRotate,
 }: ViewerToolbarProps) {
   const modeButton = (value: 'draw' | 'edit') =>
     cx(
@@ -99,16 +106,29 @@ export function ViewerToolbar({
         <Button size="icon" variant="ghost" onClick={() => onZoom(1 / 1.2)} aria-label="Alejar">
           <ZoomOut className="h-4 w-4" />
         </Button>
-        <span className="w-12 text-center text-xs font-medium text-slate-600 tabular-nums">
+        <span className="w-11 text-center text-xs font-medium text-slate-600 tabular-nums">
           {Math.round(effectiveZoom * 100)}%
         </span>
         <Button size="icon" variant="ghost" onClick={() => onZoom(1.2)} aria-label="Acercar">
           <ZoomIn className="h-4 w-4" />
         </Button>
-        <Button size="sm" variant={fitMode ? 'secondary' : 'ghost'} onClick={onFit} title="Ajustar al ancho disponible">
+        <Button size="sm" variant={fitMode ? 'secondary' : 'ghost'} onClick={onFit} title="Ajustar al ancho disponible" aria-label="Ajustar al ancho">
           <Maximize2 className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Ajustar</span>
+          <span className="hidden sm:inline lg:hidden 2xl:inline">Ajustar</span>
         </Button>
+        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
+        <Button size="icon" variant="ghost" onClick={() => onRotate(-90)} aria-label="Girar la página a la izquierda" title="Girar esta página a la izquierda">
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+        <Button size="icon" variant="ghost" onClick={() => onRotate(90)} aria-label="Girar la página a la derecha" title="Girar esta página a la derecha">
+          <RotateCw className="h-4 w-4" />
+        </Button>
+        {pageRotation !== 0 && (
+          <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 tabular-nums" title="Esta página saldrá girada en el PDF exportado">
+            {pageRotation}°
+          </span>
+        )}
+        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
         <Button size="icon" variant="ghost" onClick={onFullscreen} aria-label="Pantalla completa" title="Pantalla completa">
           <Expand className="h-4 w-4" />
         </Button>
@@ -118,12 +138,12 @@ export function ViewerToolbar({
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="flex rounded-lg bg-slate-100 p-0.5">
           <button type="button" onClick={() => setMode('draw')} className={modeButton('draw')}>
-            <SquareDashed className="h-3.5 w-3.5" />
+            <SquareDashed className="h-3.5 w-3.5 lg:hidden 2xl:block" />
             Censurar
           </button>
           <button type="button" onClick={() => setMode('edit')} className={modeButton('edit')}>
-            <MousePointer2 className="h-3.5 w-3.5" />
-            Editar cajas
+            <MousePointer2 className="h-3.5 w-3.5 lg:hidden 2xl:block" />
+            Editar
           </button>
         </div>
 
@@ -143,7 +163,7 @@ export function ViewerToolbar({
           title="Ocultar contornos y avisos para ver el resultado final"
         >
           {cleanPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-          <span className="hidden lg:inline">{cleanPreview ? 'Mostrar guías' : 'Vista limpia'}</span>
+          <span className="hidden lg:inline">{cleanPreview ? 'Guías' : 'Limpiar'}</span>
         </Button>
       </div>
     </Card>

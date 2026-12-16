@@ -7,6 +7,8 @@ import {
 } from 'react';
 import {
   CheckCircle2,
+  RotateCcw,
+  RotateCw,
   FileLock2,
   Lock,
   ScanSearch,
@@ -62,6 +64,7 @@ import type {
   PrivacyReport,
   RedactionBox,
   RedactionColor,
+  Rotation,
   ToolSharedProps,
 } from '../types';
 
@@ -143,6 +146,8 @@ export function AnonymizeTool({
   const [fitMode, setFitMode] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Giro de cada página (índice 0-based); se aplica también al PDF exportado. */
+  const [pageRotations, setPageRotations] = useState<Record<number, Rotation>>({});
 
   // Exportación
   const [outputName, setOutputName] = useState('documento_anonimizado');
@@ -217,6 +222,7 @@ export function AnonymizeTool({
     setDetectionNotice(null);
     setNerWarning(null);
     setCurrentPage(0);
+    setPageRotations({});
     setFitMode(true);
     setCleanPreview(false);
     setResult(null);
@@ -403,6 +409,7 @@ export function AnonymizeTool({
       flattenAll,
       rasterDpi,
       imageFormat,
+      pageRotations,
     };
 
     try {
@@ -433,6 +440,7 @@ export function AnonymizeTool({
       clearThumbnailCacheFor(pdf.id);
     }
     setPdf(null);
+    setPageRotations({});
     setReport(null);
     setMatches([]);
     setBoxHistory([[]]);
@@ -464,7 +472,20 @@ export function AnonymizeTool({
   const selectedMatchCount = matches.filter((m) => m.selected).length;
   const selectedBox = boxes.find((b) => b.id === selectedBoxId) ?? null;
 
-  const currentPageWidthPt = pdf?.pageSizes[currentPage]?.width ?? 595;
+  const rotationOf = (i: number): Rotation => pageRotations[i] ?? 0;
+  /** Tamaño de la página tal como se ve, con su giro aplicado. */
+  const visualSize = (i: number) => {
+    const size = pdf?.pageSizes[i] ?? { width: 595, height: 842 };
+    return rotationOf(i) % 180 === 0 ? size : { width: size.height, height: size.width };
+  };
+  const currentPageWidthPt = visualSize(currentPage).width;
+
+  const rotateCurrentPage = (delta: 90 | -90) => {
+    setPageRotations((prev) => ({
+      ...prev,
+      [currentPage]: ((((prev[currentPage] ?? 0) + delta) % 360) + 360) % 360 as Rotation,
+    }));
+  };
   const effectiveZoom = fitMode && containerWidth > 32 ? (containerWidth - 32) / currentPageWidthPt : zoom;
 
   const changeZoom = (factor: number) => {
@@ -715,6 +736,8 @@ export function AnonymizeTool({
               setSelectedBoxId(null);
               setFullscreen(true);
             }}
+            pageRotation={rotationOf(currentPage)}
+            onRotate={rotateCurrentPage}
           />
 
           <div
@@ -740,6 +763,7 @@ export function AnonymizeTool({
                 cleanPreview={cleanPreview}
                 showLabels={showCensoredLabel}
                 isActive={isActive && !fullscreen}
+                rotation={rotationOf(currentPage)}
               />
             </div>
           </div>
@@ -787,6 +811,7 @@ export function AnonymizeTool({
                     pageIndex={i}
                     width={pdf.pageSizes[i]?.width}
                     height={pdf.pageSizes[i]?.height}
+                    rotation={rotationOf(i)}
                     targetWidth={64}
                     className="w-full overflow-hidden rounded-xs border border-slate-200"
                   />
@@ -808,20 +833,40 @@ export function AnonymizeTool({
           onClose={() => setFullscreen(false)}
           title={pdf.name}
           actions={
-            <button
-              type="button"
-              onClick={() => setCleanPreview((v) => !v)}
-              title="Ocultar contornos y avisos para ver el resultado final"
-              className={cx(
-                'flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium',
-                cleanPreview ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/15',
-              )}
-            >
-              {cleanPreview ? 'Mostrar guías' : 'Vista limpia'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => rotateCurrentPage(-90)}
+                aria-label="Girar la página a la izquierda"
+                title="Girar esta página a la izquierda"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-300 hover:bg-white/15 hover:text-white"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => rotateCurrentPage(90)}
+                aria-label="Girar la página a la derecha"
+                title="Girar esta página a la derecha"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-300 hover:bg-white/15 hover:text-white"
+              >
+                <RotateCw className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCleanPreview((v) => !v)}
+                title="Ocultar contornos y avisos para ver el resultado final"
+                className={cx(
+                  'flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium',
+                  cleanPreview ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/15',
+                )}
+              >
+                {cleanPreview ? 'Guías' : 'Limpiar'}
+              </button>
+            </>
           }
           renderPage={(i, area) => {
-            const size = pdf.pageSizes[i] ?? { width: 595, height: 842 };
+            const size = visualSize(i);
             return (
               <div className="shrink-0 shadow-2xl">
                 <RedactionCanvas
@@ -842,6 +887,7 @@ export function AnonymizeTool({
                   cleanPreview={cleanPreview}
                   showLabels={showCensoredLabel}
                   isActive={isActive}
+                  rotation={rotationOf(i)}
                 />
               </div>
             );
