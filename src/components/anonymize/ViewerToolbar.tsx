@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  Expand,
   Maximize2,
   MousePointer2,
   SquareDashed,
@@ -29,6 +30,7 @@ export interface ViewerToolbarProps {
   setDrawColor: (color: RedactionColor) => void;
   cleanPreview: boolean;
   onToggleCleanPreview: () => void;
+  onFullscreen: () => void;
 }
 
 /** Barra sobre el visor: página, zoom, modo (censurar o editar), color y vista limpia. */
@@ -48,6 +50,7 @@ export function ViewerToolbar({
   setDrawColor,
   cleanPreview,
   onToggleCleanPreview,
+  onFullscreen,
 }: ViewerToolbarProps) {
   const modeButton = (value: 'draw' | 'edit') =>
     cx(
@@ -105,6 +108,9 @@ export function ViewerToolbar({
         <Button size="sm" variant={fitMode ? 'secondary' : 'ghost'} onClick={onFit} title="Ajustar al ancho disponible">
           <Maximize2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Ajustar</span>
+        </Button>
+        <Button size="icon" variant="ghost" onClick={onFullscreen} aria-label="Pantalla completa" title="Pantalla completa">
+          <Expand className="h-4 w-4" />
         </Button>
       </div>
 

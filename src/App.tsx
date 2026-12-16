@@ -70,7 +70,7 @@ function AppShell() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Cabecera */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-18 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-18 max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
@@ -109,9 +109,9 @@ function AppShell() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row">
+      <div className="mx-auto flex max-w-[1920px] flex-col lg:flex-row">
         {/* Navegación lateral en escritorio */}
-        <aside className="hidden w-72 shrink-0 border-r border-slate-200 bg-white/60 p-4 lg:block">
+        <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white/60 p-3 lg:block">
           <div className="sticky top-20 space-y-5">
             <nav aria-label="Herramientas PDF" className="space-y-1.5">
               <p className="px-2 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
@@ -127,7 +127,7 @@ function AppShell() {
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setActiveTool(tool.id)}
                     className={cx(
-                      'flex w-full cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-left transition-all',
+                      'flex w-full cursor-pointer items-start gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition-all',
                       active
                         ? 'border-indigo-200 bg-indigo-50 text-indigo-900 shadow-2xs'
                         : 'border-transparent text-slate-700 hover:bg-slate-100',
@@ -154,7 +154,7 @@ function AppShell() {
               })}
             </nav>
 
-            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
               <div className="flex items-center gap-2 text-emerald-800">
                 <WifiOff className="h-4 w-4" />
                 <span className="text-xs font-bold tracking-wide uppercase">Privacidad real</span>
@@ -196,7 +196,7 @@ function AppShell() {
         </div>
 
         {/* Contenido principal: las tres herramientas permanecen montadas para no perder el trabajo al cambiar */}
-        <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6">
           <div data-tool="anonymize" className={activeTool === 'anonymize' ? 'block' : 'hidden'}>
             <AnonymizeTool
               onSendTo={handleSendTo}

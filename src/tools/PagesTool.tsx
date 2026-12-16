@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { Dropzone } from '../components/Dropzone';
+import { BlankPageView, FullscreenViewer, PdfPageView } from '../components/FullscreenViewer';
 import { PageThumbnail, clearThumbnailCacheFor } from '../components/PageThumbnail';
 import { InsertPagesModal, type InsertPosition } from '../components/InsertPagesModal';
 import { ResultCard } from '../components/ResultCard';
@@ -35,7 +36,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Modal,
   ProgressBar,
   cx,
 } from '../components/ui';
@@ -739,7 +739,7 @@ export function PagesTool({ onSendTo, incoming, isActive = true }: ToolSharedPro
                   <div className="absolute inset-x-1.5 bottom-1.5 flex justify-center gap-0.5 rounded-lg bg-slate-900/85 p-1 opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <button
                       type="button"
-                      title="Vista previa grande"
+                      title="Ver a pantalla completa"
                       onClick={(e) => {
                         e.stopPropagation();
                         setPreviewIndex(index);
@@ -909,28 +909,25 @@ export function PagesTool({ onSendTo, incoming, isActive = true }: ToolSharedPro
         />
       )}
 
-      {/* Modal de vista previa */}
-      <Modal
-        open={previewIndex !== null}
-        onClose={() => setPreviewIndex(null)}
-        wide
-        title={previewIndex !== null ? `Página ${previewIndex + 1} de ${items.length}` : ''}
-      >
-        {previewIndex !== null && items[previewIndex] && (
-          <div className="checkerboard flex max-h-[70vh] items-center justify-center overflow-auto rounded-xl p-4">
-            <PageThumbnail
-              pdf={sources.get(items[previewIndex].sourceId)}
-              pageIndex={items[previewIndex].sourcePageIndex}
-              width={items[previewIndex].width}
-              height={items[previewIndex].height}
-              rotation={items[previewIndex].rotation}
-              isBlank={items[previewIndex].isBlank}
-              targetWidth={720}
-              className="w-full max-w-xl shadow-lg"
-            />
-          </div>
-        )}
-      </Modal>
+      {/* Vista previa a pantalla completa */}
+      {previewIndex !== null && items.length > 0 && isActive && (
+        <FullscreenViewer
+          pageCount={items.length}
+          pageIndex={Math.min(previewIndex, items.length - 1)}
+          onPageChange={setPreviewIndex}
+          onClose={() => setPreviewIndex(null)}
+          title={items[Math.min(previewIndex, items.length - 1)]?.sourceName}
+          renderPage={(i, area) => {
+            const item = items[i];
+            const src = item && !item.isBlank ? sources.get(item.sourceId) : undefined;
+            if (!item) return null;
+            if (!src) return <BlankPageView width={item.width} height={item.height} area={area} />;
+            return (
+              <PdfPageView pdf={src} pageIndex={item.sourcePageIndex} rotation={item.rotation} area={area} />
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

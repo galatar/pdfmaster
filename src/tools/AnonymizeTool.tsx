@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { Dropzone } from '../components/Dropzone';
+import { FullscreenViewer, fitPage } from '../components/FullscreenViewer';
 import { PageThumbnail, clearThumbnailCacheFor } from '../components/PageThumbnail';
 import { PrivacyReportPanel } from '../components/PrivacyReport';
 import { RedactionCanvas } from '../components/RedactionCanvas';
@@ -141,6 +142,7 @@ export function AnonymizeTool({
   const [zoom, setZoom] = useState(1);
   const [fitMode, setFitMode] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
 
   // Exportación
   const [outputName, setOutputName] = useState('documento_anonimizado');
@@ -577,7 +579,7 @@ export function AnonymizeTool({
         </Alert>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         {/* Panel lateral de controles (en móvil aparece debajo del visor) */}
         <div className="order-2 space-y-4 xl:order-1 xl:max-h-[calc(100vh-140px)] xl:overflow-y-auto xl:pr-1">
           <PrivacyReportPanel report={report} />
@@ -709,6 +711,10 @@ export function AnonymizeTool({
             setDrawColor={setDrawColor}
             cleanPreview={cleanPreview}
             onToggleCleanPreview={() => setCleanPreview((v) => !v)}
+            onFullscreen={() => {
+              setSelectedBoxId(null);
+              setFullscreen(true);
+            }}
           />
 
           <div
@@ -733,7 +739,7 @@ export function AnonymizeTool({
                 drawColor={drawColor}
                 cleanPreview={cleanPreview}
                 showLabels={showCensoredLabel}
-                isActive={isActive}
+                isActive={isActive && !fullscreen}
               />
             </div>
           </div>
@@ -793,6 +799,55 @@ export function AnonymizeTool({
           </div>
         </div>
       </div>
+
+      {fullscreen && isActive && (
+        <FullscreenViewer
+          pageCount={pdf.pageCount}
+          pageIndex={currentPage}
+          onPageChange={goToPage}
+          onClose={() => setFullscreen(false)}
+          title={pdf.name}
+          actions={
+            <button
+              type="button"
+              onClick={() => setCleanPreview((v) => !v)}
+              title="Ocultar contornos y avisos para ver el resultado final"
+              className={cx(
+                'flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium',
+                cleanPreview ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/15',
+              )}
+            >
+              {cleanPreview ? 'Mostrar guías' : 'Vista limpia'}
+            </button>
+          }
+          renderPage={(i, area) => {
+            const size = pdf.pageSizes[i] ?? { width: 595, height: 842 };
+            return (
+              <div className="shrink-0 shadow-2xl">
+                <RedactionCanvas
+                  pdf={pdf}
+                  pageIndex={i}
+                  zoom={1}
+                  fitWidth={fitPage(size.width, size.height, area).width}
+                  boxes={boxes}
+                  matches={matches}
+                  flashMatchId={flashMatchId}
+                  selectedBoxId={selectedBoxId}
+                  onSelectBox={setSelectedBoxId}
+                  onAddBox={handleAddBox}
+                  onUpdateBox={handleUpdateBox}
+                  onDeleteBox={handleDeleteBox}
+                  mode={mode}
+                  drawColor={drawColor}
+                  cleanPreview={cleanPreview}
+                  showLabels={showCensoredLabel}
+                  isActive={isActive}
+                />
+              </div>
+            );
+          }}
+        />
+      )}
 
       {result && (
         <ResultCard
