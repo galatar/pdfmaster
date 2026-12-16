@@ -535,13 +535,13 @@ export function AnonymizeTool({
   return (
     <div className="space-y-4">
       {/* Cabecera del documento */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Anonimizar PDF</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-            <span className="max-w-xs truncate font-medium sm:max-w-md" title={pdf.name}>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <h1 className="max-w-xs truncate text-base font-semibold text-slate-900 sm:max-w-md" title={pdf.name}>
+              <span className="sr-only">Anonimizar: </span>
               {pdf.name}
-            </span>
+            </h1>
             <Badge tone="slate">
               {pdf.pageCount} págs. · {formatBytes(pdf.size)}
             </Badge>
@@ -581,7 +581,7 @@ export function AnonymizeTool({
 
       <div className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         {/* Panel lateral de controles (en móvil aparece debajo del visor) */}
-        <div className="order-2 space-y-4 xl:order-1 xl:max-h-[calc(100vh-140px)] xl:overflow-y-auto xl:pr-1">
+        <div className="order-2 space-y-4 xl:order-1 xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto xl:pr-1">
           <PrivacyReportPanel report={report} />
 
           {/* 1. Datos ocultos */}
@@ -719,7 +719,7 @@ export function AnonymizeTool({
 
           <div
             ref={canvasPaneRef}
-            className="flex max-h-[calc(100vh-240px)] min-h-[420px] justify-center overflow-auto rounded-2xl border border-slate-200 bg-slate-300/60 p-4"
+            className="flex max-h-[calc(100vh-240px)] min-h-[420px] lg:max-h-[calc(100vh-160px)] justify-center overflow-auto rounded-2xl border border-slate-200 bg-slate-300/60 p-4"
           >
             <div className="m-auto">
               <RedactionCanvas

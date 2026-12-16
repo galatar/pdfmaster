@@ -5,7 +5,6 @@ import {
   HelpCircle,
   LayoutGrid,
   ShieldCheck,
-  WifiOff,
 } from 'lucide-react';
 import { PdfLoaderProvider } from './context/PdfLoaderContext';
 import { AnonymizeTool } from './tools/AnonymizeTool';
@@ -69,7 +68,7 @@ function AppShell() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Cabecera */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b lg:hidden border-slate-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-18 max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <img
@@ -111,8 +110,25 @@ function AppShell() {
 
       <div className="mx-auto flex max-w-[1920px] flex-col lg:flex-row">
         {/* Navegación lateral en escritorio */}
-        <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white/60 p-3 lg:block">
-          <div className="sticky top-20 space-y-5">
+        <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white/60 p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-5 lg:self-start lg:overflow-y-auto">
+          <div className="flex items-center gap-2.5 px-1 pt-1">
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt=""
+              className="h-11 w-11 shrink-0 drop-shadow-sm"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-lg leading-none font-bold tracking-tight text-slate-900">Pidefix</span>
+                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-slate-600 uppercase">
+                  Local
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-tight text-slate-500">PDFs sin servidores</p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
             <nav aria-label="Herramientas PDF" className="space-y-1.5">
               <p className="px-2 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                 Herramientas
@@ -156,7 +172,10 @@ function AppShell() {
 
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
               <div className="flex items-center gap-2 text-emerald-800">
-                <WifiOff className="h-4 w-4" />
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
                 <span className="text-xs font-bold tracking-wide uppercase">Privacidad real</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
@@ -169,6 +188,11 @@ function AppShell() {
               </div>
             </div>
           </div>
+
+          <Button variant="outline" size="sm" className="mt-auto w-full" onClick={() => setHelpOpen(true)}>
+            <HelpCircle className="h-4 w-4" />
+            Guía de uso
+          </Button>
         </aside>
 
         {/* Pestañas en móvil / tableta */}

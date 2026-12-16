@@ -465,13 +465,13 @@ export function PagesTool({ onSendTo, incoming, isActive = true }: ToolSharedPro
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Organizar páginas</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-            <span className="max-w-xs truncate font-medium sm:max-w-md" title={mainName}>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <h1 className="max-w-xs truncate text-base font-semibold text-slate-900 sm:max-w-md" title={mainName}>
+              <span className="sr-only">Organizar páginas: </span>
               {mainName}
-            </span>
+            </h1>
             <Badge tone="indigo">{items.length} páginas</Badge>
             {[...sources.values()].some((s) => s.encryptedFallback) && (
               <Badge tone="amber">
