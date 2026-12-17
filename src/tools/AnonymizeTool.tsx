@@ -80,6 +80,8 @@ interface ExportResult {
 }
 
 const MAX_BOX_HISTORY = 60;
+/** Margen (px) que deja «Ajustar» entre la página y el borde del visor; cubre una barra de scroll clásica. */
+const FIT_GUTTER = 16;
 
 export function AnonymizeTool({
   onSendTo,
@@ -489,7 +491,7 @@ export function AnonymizeTool({
       [currentPage]: ((((prev[currentPage] ?? 0) + delta) % 360) + 360) % 360 as Rotation,
     }));
   };
-  const effectiveZoom = fitMode && containerWidth > 32 ? (containerWidth - 32) / currentPageWidthPt : zoom;
+  const effectiveZoom = fitMode && containerWidth > 32 ? (containerWidth - FIT_GUTTER) / currentPageWidthPt : zoom;
 
   const changeZoom = (factor: number) => {
     const next = clamp(effectiveZoom * factor, 0.25, 4);
@@ -745,14 +747,14 @@ export function AnonymizeTool({
 
           <div
             ref={canvasPaneRef}
-            className="flex max-h-[calc(100vh-240px)] min-h-[420px] lg:max-h-[calc(100vh-160px)] justify-center overflow-auto rounded-2xl border border-slate-200 bg-slate-300/60 p-4"
+            className="flex max-h-[calc(100vh-240px)] min-h-[420px] lg:max-h-[calc(100vh-160px)] justify-center overflow-auto rounded-2xl border border-slate-200 bg-slate-300/60 p-2"
           >
             <div className="m-auto">
               <RedactionCanvas
                 pdf={pdf}
                 pageIndex={currentPage}
                 zoom={zoom}
-                fitWidth={fitMode && containerWidth > 32 ? containerWidth - 32 : null}
+                fitWidth={fitMode && containerWidth > 32 ? containerWidth - FIT_GUTTER : null}
                 boxes={boxes}
                 matches={matches}
                 flashMatchId={flashMatchId}

@@ -110,12 +110,12 @@ function AppShell() {
 
       <div className="mx-auto flex max-w-[1920px] flex-col lg:flex-row">
         {/* Navegación lateral en escritorio */}
-        <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white/60 p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-5 lg:self-start lg:overflow-y-auto">
+        <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white/60 p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-5 lg:self-start lg:overflow-y-auto">
           <div className="flex items-center gap-2.5 px-1 pt-1">
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
               alt=""
-              className="h-11 w-11 shrink-0 drop-shadow-sm"
+              className="h-20 w-20 shrink-0 drop-shadow-sm"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -220,7 +220,7 @@ function AppShell() {
         </div>
 
         {/* Contenido principal: las tres herramientas permanecen montadas para no perder el trabajo al cambiar */}
-        <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6">
+        <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6 lg:px-4">
           <div data-tool="anonymize" className={activeTool === 'anonymize' ? 'block' : 'hidden'}>
             <AnonymizeTool
               onSendTo={handleSendTo}
