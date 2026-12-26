@@ -10,6 +10,17 @@ Herramienta web de Galatar para **anonimizar y censurar PDFs, unirlos y organiza
 
 Ningún archivo, contraseña ni imagen sale del navegador. No hay backend, cuentas, analítica, cookies de seguimiento ni CDNs: cada recurso (worker de PDF.js, motor y modelo del OCR) se sirve desde la propia app. Una dependencia o un cambio que haga una petición a otro dominio rompe la promesa del producto; si hace falta algo así, se pregunta antes.
 
+## Rama `online`
+
+Esta rama es la versión servida desde un servidor a las IP autorizadas. Vive en paralelo a `main` (la versión local) y no se fusiona en ella: los cambios de la app se hacen en `main` y se traen aquí con `git merge main`. Aquí solo se toca lo propio de servirla. Guía completa en `docs/online.md`.
+
+- **La página no puede conectarse a nada**, ni a su propio servidor: `server/policy.mjs` define la CSP (`connect-src 'none'`), que va en la cabecera y en un `<meta>` de `index.html`. Solo los workers del OCR y del NER tienen `connect-src 'self'`, para descargar su modelo. No la relajes para que algo funcione: si un cambio necesita red desde la página, se pregunta antes.
+- `src/lib/uploadLock.ts` intenta un envío de prueba al abrir; si el navegador no confirma que lo bloquea, `App.tsx` no monta las herramientas. Es el único archivo que puede usar `fetch` (lo vigila `noNetwork.test.ts`).
+- `src/components/PrivacyProof.tsx` — tarjeta, diálogo «Compruébalo tú» y aviso de copia sin protección.
+- `server/` — servidor en Node sin dependencias (`app.mjs`, `ip.mjs`, `server.mjs`): solo GET y HEAD de los archivos inventariados al arrancar, sin registro de visitas. `server/allowed-ips.txt` tiene las IP reales y no va a Git (el repo es público).
+- PDF.js usa un único worker compartido (`getSharedWorker` en `pdfjs.ts`) para poder seguir trabajando sin red.
+- `npm run build` genera `dist-online/` (no `dist/`), `npm run preview` la abre solo en este equipo y `npm start` arranca el servidor de verdad. `npm run dev` no lleva CSP: lo que toque a la carga de recursos se prueba con `npm run preview`.
+
 ## Comandos
 
 Node 22 (`.nvmrc`; mínimo 20.19).
@@ -19,8 +30,9 @@ npm install        # también ejecuta scripts/setup-ocr.mjs (postinstall)
 npm run dev        # http://localhost:5173
 npm test           # Vitest, una pasada (src/**/*.test.ts)
 npm run test:watch
-npm run build      # tsc --noEmit + vite build → dist/
-npm run preview    # sirve dist/ en http://localhost:4173
+npm run build      # tsc --noEmit + vite build → dist-online/
+npm run preview    # sirve dist-online/ en http://localhost:4173, solo en este equipo
+npm start          # servidor online, para las IP de server/allowed-ips.txt
 npm run setup:ocr  # regenera public/ocr/ si se borra
 ```
 

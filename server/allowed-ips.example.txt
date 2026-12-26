@@ -1,0 +1,7 @@
+# IP que pueden abrir Pidefix online: una dirección o un rango por línea.
+# Copia este archivo como «allowed-ips.txt» y pon las tuyas. Esa copia no se sube a Git.
+# Después de cambiarla hay que reiniciar el servidor.
+
+203.0.113.25          # una sola dirección
+198.51.100.0/24       # una red entera
+2001:db8:1234::/48    # una red IPv6

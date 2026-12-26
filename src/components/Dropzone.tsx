@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { FileUp, Loader2, ShieldCheck, UploadCloud } from 'lucide-react';
+import { FileUp, FolderOpen, Loader2, ShieldCheck } from 'lucide-react';
 import { cx } from './ui';
 
 export interface DropzoneProps {
@@ -110,7 +110,7 @@ export function Dropzone({
               compact ? 'h-9 w-9 bg-indigo-50 text-indigo-600' : 'h-14 w-14 bg-indigo-100 text-indigo-600',
             )}
           >
-            {compact ? <FileUp className="h-5 w-5" /> : <UploadCloud className="h-7 w-7" />}
+            {compact ? <FileUp className="h-5 w-5" /> : <FolderOpen className="h-7 w-7" />}
           </div>
           <div>
             <p className={cx('font-semibold text-slate-900', compact ? 'text-sm' : 'text-base sm:text-lg')}>
@@ -129,9 +129,13 @@ export function Dropzone({
             </p>
           </div>
           {!compact && (
-            <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 ring-inset">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              100% privado: nada se sube a internet
+            <div className="mt-2 flex max-w-lg items-start gap-2.5 rounded-xl bg-emerald-50 px-4 py-3 text-left text-emerald-900 ring-1 ring-emerald-200 ring-inset">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <p className="text-xs leading-relaxed sm:text-sm">
+                <strong>{multiple ? 'Tus PDF no se suben' : 'Tu PDF no se sube'} a ningún sitio.</strong>{' '}
+                {multiple ? 'Se abren y se procesan' : 'Se abre y se procesa'} en este equipo, dentro de
+                tu navegador. El servidor solo te ha entregado la aplicación.
+              </p>
             </div>
           )}
         </>

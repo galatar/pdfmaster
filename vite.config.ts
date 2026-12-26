@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { PAGE_CSP } from './server/policy.mjs';
 
 /**
  * onnxruntime-web referencia su WASM con `new URL(..., import.meta.url)` y Vite lo copia a
@@ -20,9 +22,33 @@ function omitUnusedOrtWasm(): Plugin {
   };
 }
 
+/**
+ * Escribe la prohibición de enviar datos dentro de la propia página. El servidor ya la manda
+ * como cabecera; así viaja también con index.html aunque se sirva desde otro sitio.
+ */
+function lockUploads(): Plugin {
+  return {
+    name: 'pidefix:lock-uploads',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: PAGE_CSP },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), omitUnusedOrtWasm()],
+  plugins: [react(), tailwindcss(), omitUnusedOrtWasm(), lockUploads()],
+  // La página no puede conectarse a nada, ni siquiera para mirar qué hay en el servidor:
+  // qué motores opcionales van incluidos se decide al construirla.
+  define: {
+    __OCR_INCLUDED__: existsSync('public/ocr/lang/spa.traineddata.gz'),
+    __NER_INCLUDED__: existsSync('public/ner/models/pdfmaster-ner/onnx/model_quantized.onnx'),
+  },
   resolve: {
     alias: process.env.VITEST
       ? [
@@ -39,15 +65,12 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
   },
-  // La vista previa sí se abre a la red local (solo sirve la app ya construida), para
-  // usarla desde otros dispositivos. Sin `allowedHosts: true`: Vite solo acepta localhost
-  // y direcciones IP, que es la protección contra DNS rebinding.
-  preview: {
-    host: '0.0.0.0',
-    port: 4173,
-  },
   worker: { format: 'es', plugins: () => [omitUnusedOrtWasm()] },
   build: {
+    // Carpeta propia: `dist/` es la de la versión local (rama main).
+    outDir: 'dist-online',
+    // El polyfill descarga los módulos con fetch(), que aquí está prohibido.
+    modulePreload: { polyfill: false },
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
@@ -67,7 +90,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     testTimeout: 30000,
   },
 });

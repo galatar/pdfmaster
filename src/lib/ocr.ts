@@ -5,7 +5,6 @@ import { clamp } from './utils';
 type TesseractWorker = import('tesseract.js').Worker;
 
 let workerPromise: Promise<TesseractWorker> | null = null;
-let availabilityPromise: Promise<boolean> | null = null;
 /**
  * Destino del progreso de la página que se está leyendo. Tesseract fija su `logger` al crear
  * el worker, una sola vez; por eso el logger llama a esta variable, que cada página cambia,
@@ -25,14 +24,9 @@ const STATUS_ES: Record<string, string> = {
   'recognizing text': 'Leyendo texto de la imagen',
 };
 
+/** Se sabe desde el build: en esta versión la página no puede hacer peticiones (ver uploadLock.ts). */
 export function checkOcrAvailability(): Promise<boolean> {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if (!availabilityPromise) {
-    availabilityPromise = fetch(ocrUrl('lang/spa.traineddata.gz'), { method: 'HEAD' })
-      .then((r) => r.ok)
-      .catch(() => false);
-  }
-  return availabilityPromise;
+  return Promise.resolve(__OCR_INCLUDED__);
 }
 
 function getWorker(): Promise<TesseractWorker> {

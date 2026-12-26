@@ -37,6 +37,24 @@ export class InvalidPasswordError extends Error {
   }
 }
 
+let sharedWorker: pdfjsLib.PDFWorker | null = null;
+
+/**
+ * Un único worker de PDF.js para todos los documentos, que sigue en memoria mientras la página
+ * esté abierta. Si se creara uno por PDF, como hace PDF.js por defecto, habría que volver a
+ * pedir su código al servidor y no se podría trabajar con la red desconectada.
+ */
+function getSharedWorker(): pdfjsLib.PDFWorker | undefined {
+  if (typeof window === 'undefined') return undefined; // Tests en Node: cada documento usa el suyo.
+  if (!sharedWorker || sharedWorker.destroyed) sharedWorker = new pdfjsLib.PDFWorker();
+  return sharedWorker;
+}
+
+/** Deja listo el motor de PDF al abrir la página, sin esperar al primer documento. */
+export function preloadPdfWorker(): void {
+  getSharedWorker();
+}
+
 /**
  * Abre un documento con PDF.js usando SIEMPRE una copia del buffer, ya que PDF.js
  * transfiere (detach) el ArrayBuffer al Web Worker y pdf-lib necesita el original intacto.
@@ -53,6 +71,7 @@ export async function openPdfjs(
     password,
     isEvalSupported: false,
     verbosity: 0,
+    worker: getSharedWorker(),
   });
 
   try {

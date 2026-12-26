@@ -1,5 +1,7 @@
 # Pidefix · Privacidad y edición de PDFs 100 % local
 
+> **Estás en la rama `online`:** la versión para servir Pidefix desde un servidor a las IP autorizadas, sin que ningún PDF salga del equipo de cada persona. Cómo montarla y qué garantiza: **[docs/online.md](docs/online.md)**. Para instalar Pidefix en tu propio ordenador, usa la rama [`main`](https://github.com/galatar/pdfmaster/tree/main); la guía de instalación de abajo es la suya.
+
 Herramienta web en español para **anonimizar y censurar PDFs, unir varios PDFs y organizar sus páginas** (añadir, eliminar, rotar, duplicar o reordenar), todo dentro de tu navegador.
 
 > **Privacidad real:** todo el procesamiento ocurre en la memoria de tu navegador (PDF.js, pdf-lib y OCR en WASM). **Ningún archivo, contraseña ni imagen se sube a internet**: no hay backend, cuentas, cookies de seguimiento ni CDNs externos. Instalada en tu equipo, funciona sin conexión.

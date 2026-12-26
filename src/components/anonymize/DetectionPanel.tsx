@@ -123,19 +123,21 @@ export function DetectionPanel(props: DetectionPanelProps) {
         subtitle="Selecciona qué localizar en todo el documento"
       />
 
-      <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
-        <Checkbox
-          checked={useNer}
-          disabled={scanning}
-          onChange={(e) => setUseNer(e.target.checked)}
-          label="PRO · NER local para nombres"
-        />
-        <p className="mt-1 text-[11px] leading-snug text-slate-600">
-          Modelo multilingüe ONNX cuantizado, ejecutado en tu navegador. Complementa las reglas
-          para nombres, también sobre OCR; no detecta direcciones. Requiere instalar los pesos
-          locales antes de generar la aplicación. Puede ser lento y cometer errores: revisa siempre.
-        </p>
-      </div>
+      {__NER_INCLUDED__ && (
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
+          <Checkbox
+            checked={useNer}
+            disabled={scanning}
+            onChange={(e) => setUseNer(e.target.checked)}
+            label="PRO · NER local para nombres"
+          />
+          <p className="mt-1 text-[11px] leading-snug text-slate-600">
+            Modelo de IA que se ejecuta en tu navegador y complementa las reglas para nombres, también
+            sobre OCR; no detecta direcciones. La primera vez se descarga a tu equipo (unos 135 MB); tu
+            PDF no se envía. Puede ser lento y cometer errores: revisa siempre.
+          </p>
+        </div>
+      )}
       {nerWarning && <Alert tone="warning" onClose={onDismissNerWarning}>{nerWarning}</Alert>}
 
       <div className="flex flex-wrap gap-1.5">
@@ -238,8 +240,7 @@ export function DetectionPanel(props: DetectionPanelProps) {
         </select>
         {ocrAvailable === false && (
           <p className="mt-1 text-[11px] text-amber-700">
-            Recursos OCR no encontrados: ejecuta <code>npm install</code> o{' '}
-            <code>npm run setup:ocr</code>.
+            Esta instalación de Pidefix no incluye el OCR.
           </p>
         )}
       </div>

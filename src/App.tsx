@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  Cpu,
   FileStack,
   HelpCircle,
   LayoutGrid,
@@ -10,7 +9,14 @@ import { PdfLoaderProvider } from './context/PdfLoaderContext';
 import { AnonymizeTool } from './tools/AnonymizeTool';
 import { MergeTool } from './tools/MergeTool';
 import { PagesTool } from './tools/PagesTool';
+import {
+  PrivacyCard,
+  PrivacyProofModal,
+  UnprotectedNotice,
+  useUploadLock,
+} from './components/PrivacyProof';
 import { Button, Modal, cx } from './components/ui';
+import { preloadPdfWorker } from './lib/pdfjs';
 import type { ToolId } from './types';
 
 const TOOLS: Array<{
@@ -48,11 +54,17 @@ type IncomingPayload = { bytes: Uint8Array; name: string; token: number } | null
 function AppShell() {
   const [activeTool, setActiveTool] = useState<ToolId>('anonymize');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [proofOpen, setProofOpen] = useState(false);
+  const uploadLock = useUploadLock();
+  // Sin bloqueo confirmado no se abre ninguna herramienta (en desarrollo no hay CSP).
+  const toolsReady = uploadLock === 'locked' || import.meta.env.DEV;
   const [incoming, setIncoming] = useState<Record<ToolId, IncomingPayload>>({
     anonymize: null,
     merge: null,
     pages: null,
   });
+
+  useEffect(preloadPdfWorker, []);
 
   const handleSendTo = useCallback(async (tool: ToolId, bytes: Uint8Array, name: string) => {
     const copy = new Uint8Array(bytes.byteLength);
@@ -82,23 +94,26 @@ function AppShell() {
                   Pidefix
                 </span>
                 <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 uppercase sm:inline">
-                  Local
+                  Online
                 </span>
               </div>
               <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
-                Privacidad y edición de PDFs sin servidores
+                Privacidad y edición de PDFs en tu equipo
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 ring-inset md:inline-flex">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              Tus archivos nunca salen de tu dispositivo
-            </div>
+            {uploadLock !== 'unprotected' && (
+              <button
+                type="button"
+                onClick={() => setProofOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 ring-inset hover:bg-emerald-100"
+              >
+                <ShieldCheck className="hidden h-3.5 w-3.5 sm:block" />
+                Tus PDF no se suben
+              </button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setHelpOpen(true)}>
               <HelpCircle className="h-4 w-4" />
               <span className="hidden sm:inline">Guía de uso</span>
@@ -121,10 +136,10 @@ function AppShell() {
               <div className="flex items-center gap-1.5">
                 <span className="text-lg leading-none font-bold tracking-tight text-slate-900">Pidefix</span>
                 <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-slate-600 uppercase">
-                  Local
+                  Online
                 </span>
               </div>
-              <p className="mt-1 text-[11px] leading-tight text-slate-500">PDFs sin servidores</p>
+              <p className="mt-1 text-[11px] leading-tight text-slate-500">Anonimiza y edita PDFs</p>
             </div>
           </div>
 
@@ -170,23 +185,7 @@ function AppShell() {
               })}
             </nav>
 
-            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
-              <div className="flex items-center gap-2 text-emerald-800">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                </span>
-                <span className="text-xs font-bold tracking-wide uppercase">Privacidad real</span>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
-                Todo el procesamiento ocurre en la memoria de tu navegador. No hay cuentas, subidas ni
-                rastreadores: incluso puedes desconectarte de internet una vez cargada la página.
-              </p>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-                <Cpu className="h-3.5 w-3.5" />
-                Motor local: PDF.js · pdf-lib · OCR WASM
-              </div>
-            </div>
+            <PrivacyCard lock={uploadLock} onOpenProof={() => setProofOpen(true)} />
           </div>
 
           <Button variant="outline" size="sm" className="mt-auto w-full" onClick={() => setHelpOpen(true)}>
@@ -221,26 +220,35 @@ function AppShell() {
 
         {/* Contenido principal: las tres herramientas permanecen montadas para no perder el trabajo al cambiar */}
         <main className="min-w-0 flex-1 p-4 pb-12 sm:p-6 lg:px-4">
-          <div data-tool="anonymize" className={activeTool === 'anonymize' ? 'block' : 'hidden'}>
-            <AnonymizeTool
-              onSendTo={handleSendTo}
-              incoming={incoming.anonymize}
-              isActive={activeTool === 'anonymize'}
-            />
-          </div>
-          <div data-tool="merge" className={activeTool === 'merge' ? 'block' : 'hidden'}>
-            <MergeTool onSendTo={handleSendTo} incoming={incoming.merge} />
-          </div>
-          <div data-tool="pages" className={activeTool === 'pages' ? 'block' : 'hidden'}>
-            <PagesTool onSendTo={handleSendTo} incoming={incoming.pages} isActive={activeTool === 'pages'} />
-          </div>
+          {uploadLock === 'unprotected' && <UnprotectedNotice />}
+          {toolsReady && (
+            <>
+              <div data-tool="anonymize" className={activeTool === 'anonymize' ? 'block' : 'hidden'}>
+                <AnonymizeTool
+                  onSendTo={handleSendTo}
+                  incoming={incoming.anonymize}
+                  isActive={activeTool === 'anonymize'}
+                />
+              </div>
+              <div data-tool="merge" className={activeTool === 'merge' ? 'block' : 'hidden'}>
+                <MergeTool onSendTo={handleSendTo} incoming={incoming.merge} />
+              </div>
+              <div data-tool="pages" className={activeTool === 'pages' ? 'block' : 'hidden'}>
+                <PagesTool onSendTo={handleSendTo} incoming={incoming.pages} isActive={activeTool === 'pages'} />
+              </div>
+            </>
+          )}
 
-          <footer className="mt-12 border-t border-slate-200 pt-5 text-center text-xs text-slate-400">
-            Pidefix · Procesamiento 100% local en tu navegador. Revisa siempre visualmente el
-            documento final antes de compartirlo.
-          </footer>
+          {toolsReady && (
+            <footer className="mt-12 border-t border-slate-200 pt-5 text-center text-xs text-slate-400">
+              Pidefix online · Tus PDF se procesan en tu equipo y el servidor no los recibe. Revisa
+              siempre visualmente el documento final antes de compartirlo.
+            </footer>
+          )}
         </main>
       </div>
+
+      <PrivacyProofModal open={proofOpen} onClose={() => setProofOpen(false)} />
 
       <Modal open={helpOpen} onClose={() => setHelpOpen(false)} wide title="Guía rápida de Pidefix">
         <div className="space-y-5 text-sm text-slate-700">

@@ -15,3 +15,7 @@ public/ocr/
 
 # Motor y pesos NER locales (ver README)
 public/ner/
+
+# Pidefix online: la app construida y las IP reales, que no se publican
+dist-online/
+server/allowed-ips.txt
