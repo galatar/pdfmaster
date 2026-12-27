@@ -18,6 +18,7 @@ Esta rama es la versión servida desde un servidor a las IP autorizadas. Vive en
 - `src/lib/uploadLock.ts` intenta un envío de prueba al abrir; si el navegador no confirma que lo bloquea, `App.tsx` no monta las herramientas. Es el único archivo que puede usar `fetch` (lo vigila `noNetwork.test.ts`).
 - `src/components/PrivacyProof.tsx` — tarjeta, diálogo «Compruébalo tú» y aviso de copia sin protección.
 - `server/` — servidor en Node sin dependencias (`app.mjs`, `ip.mjs`, `server.mjs`): solo GET y HEAD de los archivos inventariados al arrancar, sin registro de visitas. `server/allowed-ips.txt` tiene las IP reales y no va a Git (el repo es público).
+- `vercel.json` — la misma app en Vercel, sin `server/`: cabeceras iguales a las de `policy.mjs` (lo vigila `server/vercel.test.ts`) e IP en el firewall del proyecto. Un push a `online` se publica solo. Vercel registra las visitas: el build lleva `PIDEFIX_HOST=vercel` para que la app lo diga.
 - PDF.js usa un único worker compartido (`getSharedWorker` en `pdfjs.ts`) para poder seguir trabajando sin red.
 - `npm run build` genera `dist-online/` (no `dist/`), `npm run preview` la abre solo en este equipo y `npm start` arranca el servidor de verdad. `npm run dev` no lleva CSP: lo que toque a la carga de recursos se prueba con `npm run preview`.
 

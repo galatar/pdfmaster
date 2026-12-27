@@ -48,6 +48,8 @@ export default defineConfig({
   define: {
     __OCR_INCLUDED__: existsSync('public/ocr/lang/spa.traineddata.gz'),
     __NER_INCLUDED__: existsSync('public/ner/models/pdfmaster-ner/onnx/model_quantized.onnx'),
+    // El aviso de privacidad cambia: Vercel guarda registro de las visitas (ver vercel.json).
+    __HOSTED_ON_VERCEL__: process.env.PIDEFIX_HOST === 'vercel',
   },
   resolve: {
     alias: process.env.VITEST

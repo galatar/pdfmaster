@@ -126,7 +126,10 @@ export function PrivacyProofModal({ open, onClose }: { open: boolean; onClose: (
           </Step>
           <Step icon={<FileDown className="h-4.5 w-4.5" />} title="El resultado va a tu carpeta de descargas">
             Al cerrar la pestaña desaparece todo lo demás. No hay cuentas, cookies ni estadísticas. Tu
-            dirección IP se mira al entrar, para saber si está autorizada, y Pidefix no la guarda.
+            dirección IP se mira al entrar, para saber si está autorizada
+            {__HOSTED_ON_VERCEL__
+              ? '. Vercel, la empresa que aloja esta página, registra las visitas: tu IP, la hora y qué archivos de la aplicación descargas. Tus PDF no le llegan.'
+              : ', y Pidefix no la guarda.'}
           </Step>
         </ol>
 

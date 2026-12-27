@@ -1,6 +1,6 @@
 # Pidefix online
 
-Pidefix servido desde un servidor, para quien se conecte desde una IP autorizada. El servidor entrega la aplicación y nada más: los PDF se abren, se procesan y se guardan en el equipo de cada persona. No hay cuentas, cookies, estadísticas ni registro de visitas.
+Pidefix servido desde un servidor, para quien se conecte desde una IP autorizada. El servidor entrega la aplicación y nada más: los PDF se abren, se procesan y se guardan en el equipo de cada persona. No hay cuentas, cookies ni estadísticas. El servidor propio tampoco registra las visitas; [en Vercel sí quedan registradas](#en-vercel).
 
 ## Qué impide que se suba algo
 
@@ -66,6 +66,24 @@ Si en el segundo caso se abre, el proxy no está mandando la IP del visitante: r
 | `TLS_CERT`, `TLS_KEY` | Certificado y clave | sin HTTPS propio |
 | `TRUSTED_PROXIES` | IP de los proxies, separadas por comas | ninguna |
 | `ALLOWED_IPS_FILE` | Otra ruta para la lista | `server/allowed-ips.txt` |
+
+## En Vercel
+
+`vercel.json` publica la misma aplicación sin el servidor de `server/`: Vercel entrega los archivos con las mismas cabeceras (lo comprueba `server/vercel.test.ts`) y su firewall decide quién entra. Las IP se escriben en el firewall del proyecto, nunca en el repositorio.
+
+Qué cambia respecto al servidor propio:
+
+- **Vercel registra las visitas:** IP, hora y archivos descargados. Los PDF no le llegan. El build lleva `PIDEFIX_HOST=vercel`, que hace que la app lo cuente en «Compruébalo tú».
+- **Una dirección con datos añadidos** (`/?algo`) no da error y queda en ese registro. La aplicación nunca genera direcciones así.
+- **El plan gratuito** es solo para uso personal o no comercial.
+
+El proyecto necesita, en este orden:
+
+1. **Regla del firewall** (*Firewall → Configure*), publicada antes del primer despliegue: denegar si *IP Address* no es ninguna de las autorizadas (*Is not any of*; admite rangos).
+2. **Rama de producción** `online` y despliegues de vista previa desactivados, para que los cambios de `main` no se publiquen.
+3. **Barra de Vercel** (*Vercel Toolbar*) y analítica desactivadas.
+
+A partir de ahí, cada push a `online` se publica solo. Para cambiar las IP basta con editar esa regla; no hace falta volver a desplegar.
 
 ## Probarla en tu equipo
 
