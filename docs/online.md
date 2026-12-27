@@ -83,7 +83,13 @@ El proyecto necesita, en este orden:
 2. **Rama de producción** `online` y despliegues de vista previa desactivados, para que los cambios de `main` no se publiquen.
 3. **Barra de Vercel** (*Vercel Toolbar*) y analítica desactivadas.
 
-A partir de ahí, cada push a `online` se publica solo. Para cambiar las IP basta con editar esa regla; no hace falta volver a desplegar.
+Para publicar, desde una copia limpia de la rama y con el proyecto ya enlazado (`vercel link`):
+
+```bash
+vercel deploy --prod
+```
+
+Si el proyecto está conectado al repositorio de GitHub, no hace falta: cada push a `online` se publica solo. Para cambiar las IP basta con editar esa regla; no hace falta volver a desplegar.
 
 ## Probarla en tu equipo
 

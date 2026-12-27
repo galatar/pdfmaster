@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Solo busca clases en el código. Por defecto mira toda la carpeta salvo lo que ignora
+   .gitignore; donde ese archivo no llega (Vercel), leía public/ocr y el build no terminaba. */
+@import "tailwindcss" source("./");
+@source "../index.html";
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
